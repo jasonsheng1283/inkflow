@@ -1,0 +1,889 @@
+/* ============================================================
+   Inkflow 编辑器样式 — 覆盖 Milkdown nord 主题为 Inkflow 设计体系
+   米白纸面 + 深灰文字 + 陶土橙点缀；680px 居中；16px/1.75 行高
+   ============================================================ */
+@import "katex/dist/katex.min.css";
+
+.editor-milkdown-wrap {
+  position: relative;
+}
+
+.editor-milkdown {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-primary);
+}
+
+/* ---- Milkdown 容器 ---- */
+.editor-milkdown .milkdown {
+  background: transparent;
+  color: var(--text-primary);
+}
+
+/* ---- 标题层级 ---- */
+.editor-milkdown h1 {
+  font-size: 28px;
+  line-height: 1.4;
+  font-weight: 700;
+  margin: var(--space-4) 0 var(--space-3);
+  color: var(--text-primary);
+}
+
+.editor-milkdown h2 {
+  font-size: 22px;
+  line-height: 1.5;
+  font-weight: 700;
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--text-primary);
+}
+
+.editor-milkdown h3 {
+  font-size: 18px;
+  line-height: 1.6;
+  font-weight: 600;
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--text-primary);
+}
+
+.editor-milkdown h4,
+.editor-milkdown h5,
+.editor-milkdown h6 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: var(--space-3) 0 var(--space-2);
+  color: var(--text-primary);
+}
+
+.editor-milkdown h1:first-child,
+.editor-milkdown h2:first-child,
+.editor-milkdown h3:first-child {
+  margin-top: 0;
+}
+
+/* ---- 段落 ---- */
+.editor-milkdown p {
+  margin: 0 0 var(--space-2);
+}
+
+/* ---- 行内元素 ---- */
+.editor-milkdown strong {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.editor-milkdown em {
+  font-style: italic;
+}
+
+.editor-milkdown del {
+  color: var(--text-tertiary);
+}
+
+.editor-milkdown a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color var(--dur-pop) var(--ease-out);
+}
+
+.editor-milkdown a:hover {
+  border-bottom-color: var(--accent);
+}
+
+.editor-milkdown code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+  color: var(--text-primary);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.editor-milkdown mark {
+  background: #fde68a;
+  color: #1f2937;
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+[data-theme="dark"] .editor-milkdown mark {
+  background: #7c6a2e;
+  color: #fef9c3;
+}
+
+/* ---- 列表 ---- */
+.editor-milkdown ul,
+.editor-milkdown ol {
+  margin: 0 0 var(--space-2);
+  padding-left: 1.6em;
+}
+
+.editor-milkdown li {
+  margin: 4px 0;
+}
+
+.editor-milkdown li::marker {
+  color: var(--text-tertiary);
+}
+
+/* 任务列表（第十二轮走查修复：milkdown gfm 的 toDOM 输出 li[data-item-type="task"]
+   纯 data 属性、无 input——旧规则 .task-list-item input 永不匹配，checkbox 不显示。
+   改纯 CSS ::before 画 checkbox（与 milkdown 官方主题同思路）） */
+.editor-milkdown li[data-item-type="task"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  list-style: none;
+  padding-left: 2px;
+}
+.editor-milkdown li[data-item-type="task"]::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border: 1.5px solid var(--text-tertiary);
+  border-radius: 4px;
+  box-sizing: border-box;
+  background: var(--bg-card);
+  align-self: flex-start;
+}
+.editor-milkdown li[data-item-type="task"][data-checked="true"]::before {
+  content: "✓";
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+}
+
+/* ---- 引用 ---- */
+.editor-milkdown blockquote {
+  margin: var(--space-3) 0;
+  padding: 4px 0 4px var(--space-3);
+  border-left: 3px solid var(--accent);
+  color: var(--text-secondary);
+}
+
+.editor-milkdown blockquote p {
+  margin: 0;
+}
+
+/* ---- 代码块 ---- */
+.editor-milkdown pre {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  background: var(--code-bg);
+  border-radius: var(--radius-md);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.editor-milkdown pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* ---- 表格 ---- */
+.editor-milkdown table {
+  margin: var(--space-3) 0;
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.95em;
+}
+
+.editor-milkdown th,
+.editor-milkdown td {
+  border: 1px solid var(--border);
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.editor-milkdown th {
+  background: var(--bg-sidebar);
+  font-weight: 600;
+}
+
+.editor-milkdown tr:nth-child(even) td {
+  background: var(--bg-primary);
+}
+
+/* ---- 分隔线 ---- */
+.editor-milkdown hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: var(--space-4) 0;
+}
+
+/* ---- 图片 ---- */
+.editor-milkdown img {
+  max-width: 100%;
+  border-radius: var(--radius-md);
+}
+
+/* ---- 数学公式 ---- */
+.editor-milkdown .katex-display {
+  margin: var(--space-3) 0;
+  overflow-x: auto;
+}
+
+/* ---- Milkdown 占位符 ---- */
+.editor-milkdown .ProseMirror p.is-empty::before {
+  content: attr(data-placeholder);
+  color: var(--text-tertiary);
+  opacity: 0.75;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* ---- 光标 ---- */
+.editor-milkdown .ProseMirror {
+  outline: none;
+  caret-color: var(--accent);
+  /* ProseMirror 规范要求（消除 white-space 警告，产品决策批准 2026-08-08） */
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.editor-milkdown .ProseMirror-focused {
+  outline: none;
+}
+
+/* ---- 选中文本 ---- */
+.editor-milkdown .ProseMirror ::selection,
+.editor-milkdown .ProseMirror::selection {
+  background: var(--accent-weak);
+}
+
+/* ---- P1-2 标记可见性：光标进入 mark 时显示 MD 定界符 ---- */
+.editor-milkdown .md-mark-delim {
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 0.92em;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  opacity: 0.75;
+  user-select: none;
+  pointer-events: none;
+  letter-spacing: 0.01em;
+}
+
+.editor-milkdown .md-mark-active {
+  /* 轻微当前编辑的 mark 区间，不抢视觉 */
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  background: color-mix(in srgb, var(--accent-weak) 55%, transparent);
+  border-radius: 2px;
+}
+
+/* ---- Ctrl+\ 块源码预览 ---- */
+.block-source-peek {
+  position: absolute;
+  right: var(--space-4, 16px);
+  bottom: var(--space-4, 16px);
+  z-index: 20;
+  max-width: min(420px, calc(100% - 32px));
+  max-height: 40%;
+  overflow: auto;
+  padding: var(--space-3, 12px);
+  background: var(--bg-elevated, var(--bg-editor));
+  border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+  border-radius: var(--radius-lg, 10px);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12);
+  animation: proposal-in 160ms var(--ease-out, ease-out);
+}
+
+.block-source-peek-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.block-source-peek-hint {
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.block-source-peek-body {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text-primary);
+}
+
+/* ---- R2 块拖拽手柄（预览/分屏 WYSIWYG；源码模式隐藏） ---- */
+.editor-milkdown .block-drag-handle {
+  float: left;
+  margin-left: -28px;
+  margin-right: 6px;
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 22px;
+  letter-spacing: -2px;
+  cursor: grab;
+  opacity: 0;
+  transition: opacity var(--dur-pop) var(--ease-out), background var(--dur-pop) var(--ease-out);
+  user-select: none;
+}
+.editor-milkdown .block-drag-handle:hover,
+.editor-milkdown .ProseMirror > *:hover > .block-drag-handle,
+.editor-milkdown .ProseMirror.ProseMirror-focused > *:hover .block-drag-handle {
+  opacity: 0.85;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+.editor-milkdown .block-drag-handle:active {
+  cursor: grabbing;
+  opacity: 1;
+}
+/* 列表项手柄：缩进内仍可点，略收负边距避免压住 marker */
+.editor-milkdown li .block-drag-handle {
+  margin-left: -22px;
+  margin-right: 4px;
+}
+.editor-milkdown-wrap.source-mode .block-drag-handle,
+.editor-milkdown-wrap.source-mode .block-drop-indicator {
+  display: none !important;
+}
+.editor-milkdown .block-drag-source {
+  outline: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 4px;
+  opacity: 0.72;
+}
+.editor-milkdown .block-drop-indicator {
+  height: 3px;
+  margin: 2px 0 6px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+/* ---- 编辑区空态（挂在渲染栏 pane 内，避免分屏串到源码栏） ---- */
+.editor-milkdown-pane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.editor-milkdown-pane .editor-milkdown {
+  flex: 1;
+  min-height: 0;
+}
+.editor-milkdown-pane .empty-editor-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: var(--space-5) var(--space-4) 0;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-family: var(--font-serif);
+  font-size: 16px;
+  pointer-events: none;
+  opacity: 0.8;
+  box-sizing: border-box;
+}
+/* 与 ProseMirror 空段占位二选一：有外层 hint 时不再叠一层 */
+.editor-milkdown-wrap:has(.empty-editor-hint) .ProseMirror p.is-empty::before {
+  content: none;
+}
+
+/* ---- 提案块（AI 生成区）---- */
+.ai-proposal {
+  margin: var(--space-3) 0;
+  padding: var(--space-3);
+  background: var(--accent-weak);
+  border-radius: var(--radius-lg);
+  border: 1px solid transparent;
+  position: relative;
+  animation: proposal-in 180ms var(--ease-out);
+}
+
+.ai-proposal::before {
+  content: attr(data-label);
+  display: inline-block;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--bg-editor);
+  padding: 2px 8px;
+  border-radius: 999px;
+  margin-bottom: var(--space-2);
+  letter-spacing: 0.02em;
+}
+
+.ai-proposal .ai-proposal-body {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.ai-proposal .ai-proposal-body .cursor-blink {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: var(--accent);
+  vertical-align: text-bottom;
+  margin-left: 1px;
+  animation: blink 1s step-end infinite;
+}
+
+.ai-proposal .ai-proposal-status {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ai-proposal .ai-proposal-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+@keyframes proposal-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* ---- AI 指令菜单浮层 ---- */
+.ai-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+}
+
+.ai-menu {
+  position: fixed;
+  z-index: 201;
+  width: 320px;
+  background: var(--bg-editor);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: pop-in var(--dur-pop) var(--ease-out);
+}
+
+.ai-menu-input {
+  width: 100%;
+  height: 40px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  padding: 0 var(--space-3);
+  background: var(--bg-editor);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  outline: none;
+}
+
+.ai-menu-input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.ai-menu-group-title {
+  padding: var(--space-2) var(--space-3) 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ai-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 7px var(--space-3);
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--text-primary);
+  transition: background var(--dur-pop) var(--ease-out);
+}
+
+.ai-menu-item:hover,
+.ai-menu-item.selected {
+  background: var(--bg-hover);
+}
+
+.ai-menu-item .icon {
+  width: 20px;
+  text-align: center;
+}
+
+.ai-menu-item .label {
+  flex: 1;
+}
+
+.ai-menu-item .kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+.ai-menu-item.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---- Diff 视图 ---- */
+.ai-diff-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  background: rgba(44, 42, 39, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fade-in 150ms var(--ease-out);
+}
+
+[data-theme="dark"] .ai-diff-modal-overlay {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.ai-diff-modal {
+  width: min(760px, 92vw);
+  max-height: 82vh;
+  background: var(--bg-editor);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: pop-in 180ms var(--ease-out);
+}
+
+.ai-diff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ai-diff-body {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+}
+
+.ai-diff-col {
+  padding: var(--space-4);
+  font-family: var(--font-serif);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ai-diff-col.original {
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+}
+
+.ai-diff-col-label {
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: var(--space-2);
+}
+
+.ai-diff-seg.same { color: var(--text-primary); }
+.ai-diff-seg.added {
+  background: rgba(74, 124, 89, 0.18);
+  color: var(--success);
+  border-radius: 2px;
+}
+.ai-diff-seg.removed {
+  background: rgba(179, 69, 46, 0.14);
+  color: var(--error);
+  text-decoration: line-through;
+  border-radius: 2px;
+}
+
+.ai-diff-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ========== KaTeX 数学公式 ========== */
+.editor-milkdown .math-block {
+  text-align: center;
+  margin: var(--space-4) 0;
+  overflow-x: auto;
+}
+.editor-milkdown .math-inline {
+  padding: 0 2px;
+}
+.editor-milkdown .katex {
+  font-size: 1.05em;
+}
+.editor-milkdown .katex-display {
+  margin: var(--space-2) 0;
+}
+
+/* ========== Mermaid 图表（块内三态：源码 / 分屏 / 预览） ========== */
+.mermaid-node {
+  position: relative;
+  margin: var(--space-4) 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-editor);
+  overflow: hidden;
+}
+.mermaid-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.mermaid-lang {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+.mermaid-view-switch {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-hover);
+  border-radius: 6px;
+  padding: 2px;
+  gap: 2px;
+}
+.mermaid-view-btn {
+  border: none;
+  background: none;
+  font-size: 12px;
+  font-family: var(--font-ui);
+  color: var(--text-secondary);
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.mermaid-view-btn:hover {
+  color: var(--text-primary);
+}
+.mermaid-view-btn.active {
+  background: var(--bg-card);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+.mermaid-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.mermaid-source {
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  padding: 12px 14px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: transparent;
+  color: var(--text-primary);
+}
+.mermaid-chart {
+  min-width: 0;
+  min-height: 0;
+}
+.mermaid-preview {
+  padding: 12px;
+  overflow-x: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 48px;
+}
+.mermaid-preview svg {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.mermaid-status {
+  padding: 16px;
+  text-align: center;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-family: var(--font-ui);
+}
+.mermaid-error {
+  padding: 12px 16px;
+  color: var(--error);
+  font-size: 13px;
+  font-family: var(--font-mono);
+  background: rgba(179, 69, 46, 0.06);
+}
+.hidden { display: none !important; }
+
+/* --- 预览：只看图；源码用零高度藏起，避免 display:none 干扰 PM --- */
+.mermaid-node.mode-preview .mermaid-source {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  border: 0;
+}
+.mermaid-node.mode-preview .mermaid-chart {
+  display: block;
+}
+
+/* --- 源码：只编辑；图表区隐藏 --- */
+.mermaid-node.mode-source .mermaid-chart {
+  display: none;
+}
+.mermaid-node.mode-source .mermaid-source {
+  position: static;
+  width: auto;
+  height: auto;
+  opacity: 1;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+/* --- 分屏：左源码 / 右图表 --- */
+.mermaid-node.mode-split .mermaid-body {
+  flex-direction: row;
+  align-items: stretch;
+}
+.mermaid-node.mode-split .mermaid-source {
+  flex: 1 1 50%;
+  max-width: 50%;
+  position: static;
+  height: auto;
+  opacity: 1;
+  overflow: auto;
+  pointer-events: auto;
+  border-right: 1px solid var(--border);
+  max-height: 420px;
+}
+.mermaid-node.mode-split .mermaid-chart {
+  flex: 1 1 50%;
+  max-width: 50%;
+  overflow: auto;
+  max-height: 420px;
+}
+
+@media (max-width: 720px) {
+  .mermaid-node.mode-split .mermaid-body {
+    flex-direction: column;
+  }
+  .mermaid-node.mode-split .mermaid-source,
+  .mermaid-node.mode-split .mermaid-chart {
+    flex: 1 1 auto;
+    max-width: none;
+    max-height: 280px;
+  }
+  .mermaid-node.mode-split .mermaid-source {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+/* ============================================================
+   暗色主题视觉回归（R2）：Inkflow 用 data-theme，Nord 却跟
+   prefers-color-scheme —— 手动切暗色时表格条纹/边框会仍是浅色。
+   ============================================================ */
+[data-theme="dark"] .editor-milkdown .katex {
+  color: var(--text-primary);
+}
+
+[data-theme="dark"] .editor-milkdown .milkdown-theme-nord.prose tr {
+  border-color: var(--border);
+}
+
+[data-theme="dark"] .editor-milkdown .milkdown-theme-nord.prose :where(td, th):nth-child(odd) {
+  background-color: var(--bg-sidebar);
+}
+
+[data-theme="dark"] .editor-milkdown .milkdown-theme-nord.prose.ProseMirror .selectedCell:after {
+  background-color: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+[data-theme="dark"] .mermaid-error {
+  background: color-mix(in srgb, var(--error) 14%, transparent);
+}
+
+[data-theme="dark"] .mermaid-preview svg {
+  color: var(--text-primary);
+}

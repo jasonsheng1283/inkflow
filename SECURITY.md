@@ -1,30 +1,32 @@
-# 安全策略
+# Security Policy
 
-我们认真对待安全问题。如果你发现了安全漏洞，请优先通过私密渠道报告，而不是公开 issue。
+> We take security seriously. If you find a security vulnerability, please report it through a private channel rather than a public issue.
 
-## 报告渠道
+[English](SECURITY.md) · [简体中文](SECURITY.zh-CN.md) · [日本語](SECURITY.ja.md)
 
-**邮箱：[jasonsheng1283@gmail.com](mailto:jasonsheng1283@gmail.com)**
+## Reporting a vulnerability
 
-期望的响应时间：
+**Email: [jasonsheng1283@gmail.com](mailto:jasonsheng1283@gmail.com)**
 
-- 初次确认：48 小时内
-- 修复计划 / 进一步信息请求：72 小时内
+Expected response times:
 
-出于协调披露的目的，我们会在修复方案发布后再公开漏洞细节。若你希望自己的名字出现在致谢中，请在邮件里说明。
+- Initial acknowledgment: within 48 hours
+- Fix plan / follow-up info request: within 72 hours
 
-## 安全敏感的范围
+For coordinated disclosure, we publish vulnerability details only after a fix has been released. If you'd like your name acknowledged, please say so in your email.
 
-以下类型的问题属于安全响应范围：
+## In scope
 
-- 任意代码执行（如恶意 Markdown/文档内容触发 RCE）
-- XSS / 脚本注入（渲染管线、Mermaid 预览等）
-- 路径穿越 / 任意文件读写（文件导入、工作区操作等）
-- 敏感信息泄露（凭据、本地文件内容被意外外发）
-- 恶意文档/恶意数据导致的崩溃或资源耗尽
+The following types of issues are in scope for security responses:
 
-## 不在范围内
+- Arbitrary code execution (e.g. malicious Markdown/document content triggering RCE)
+- XSS / script injection (rendering pipeline, Mermaid preview, etc.)
+- Path traversal / arbitrary file read or write (file import, workspace operations, etc.)
+- Sensitive information disclosure (credentials, local file contents accidentally exfiltrated)
+- Crashes or resource exhaustion caused by malicious documents/data
 
-- BYOK 配置的 Key 保管方式（用户自己有责任保管好配置文件和 Key 文件）
-- 一般性依赖库漏洞提醒（通过常规升级流程处理）
-- 功能缺陷如果不是安全后果（详见 CONTRIBUTING）
+## Out of scope
+
+- How BYOK keys are stored by the user (users are responsible for protecting their config and key files)
+- General dependency vulnerability notices (handled through the regular upgrade process)
+- Functional bugs without security consequences (see CONTRIBUTING)

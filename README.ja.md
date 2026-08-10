@@ -2,7 +2,7 @@
 
 > AI 時代の Typora —— ローカルファーストの Markdown エディタ、AI ネイティブ。
 
-[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
 Inkflow はローカルファーストのクロスプラットフォーム Markdown エディタです。Web 版と Windows デスクトップ版は同じ編集コアを共有し、すべてのコンテンツは自分のファイルシステムに保存されます。クラウドへのロックインも、独自フォーマットへの閉じ込めもありません。AI はサイドバーに外付けされるのではなく、編集フローに内蔵されています。
 

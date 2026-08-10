@@ -1,42 +1,44 @@
-# 贡献指南
+# Contributing
 
-欢迎对 Inkflow 核心编辑器做出贡献。在提交 issue / PR 之前，请先读完本页。
+> Welcome! We're glad you're interested in contributing to the Inkflow core editor. Please read this page before opening an issue or pull request.
 
-## 这个仓库包含什么
+[English](CONTRIBUTING.md) · [简体中文](CONTRIBUTING.zh-CN.md) · [日本語](CONTRIBUTING.ja.md)
 
-- Markdown 编辑体验：渲染管线、三态块视图、Mermaid 集成、编辑交互
-- 本地优先的文档 / 工作区管理
-- AI 与发布功能的扩展接口（provider 接口 / adapter 接口）
+## What this repository contains
 
-## 这个仓库不包含什么
+- The Markdown editing experience: rendering pipeline, three-state block views, Mermaid integration, editing interactions
+- Local-first document / workspace management
+- Extension interfaces for AI and publishing (provider interfaces / adapter interfaces)
 
-以下模块**不在此仓库内**，也不接受针对其实现的贡献：
+## What this repository does NOT contain
 
-- AI 提供商连接层（AI provider 适配器实现）
-- 发布闭环（OAuth、发布处理器、目标平台适配器）
-- 任何付费 / 订阅相关逻辑
+The following modules are **not in this repository**, and contributions targeting their implementations will not be accepted:
 
-这些模块以独立组件的形式分发。如果你想改进它们的能力，正确的方式是改进本仓库中的**接口定义**，或提交一份新接口的 RFC。针对接口的改进建议非常欢迎——针对闭源实现的代码贡献无法被处理。
+- AI provider connection layer (AI provider adapter implementations)
+- The publishing pipeline (OAuth, publish handlers, target platform adapters)
+- Any payment / subscription logic
 
-## 提交 Issue
+These modules are distributed as separate components. If you want to improve their capabilities, the right way is to improve the **interface definitions** in this repository, or submit an RFC for a new interface. Suggestions for interface improvements are very welcome — code contributions to closed-source implementations cannot be processed.
 
-- 先搜索已有 issue（包括已关闭的），避免重复。
-- **Bug 报告**：请包含环境信息（OS、浏览器或桌面版版本号）、复现步骤、期望行为与实际行为，以及相关日志/截图。
-- **功能请求**：描述你要解决的实际问题（"当我在长文档里……我不得不……"），而不是直接给方案。方案应该在讨论中产生。
-- 不确定该不该提？提出来讨论，比憋着强。但请先确认它不是已知问题。
+## Opening an issue
 
-## 提交 PR
+- Search existing issues first (including closed ones) to avoid duplicates.
+- **Bug reports**: include environment info (OS, browser or desktop version), reproduction steps, expected vs. actual behavior, and relevant logs/screenshots.
+- **Feature requests**: describe the actual problem you're trying to solve ("when I'm in a long document… I have to…"), rather than jumping straight to a solution. Solutions should emerge from discussion.
+- Not sure whether to file one? Open a discussion — it's better than sitting on it. But first make sure it's not a known issue.
 
-1. Fork 仓库，新建分支：`fix/xxx` 或 `feat/xxx`。
-2. 保持提交粒度清晰（一事一提交），提交信息描述"为什么"而不只是"改了什么"。
-3. 尽量补充测试；如果改动涉及渲染或 NodeView 行为，请在说明中标注手工验证过的场景。
-4. 在 PR 描述中关联相关 issue（`Closes #12`）。
-5. 请先在一个对话里确认方向再大规模动手 —— 如果改动可能影响架构方向，提前沟通能避免白做的 PR。争议性的改动建议先以 issue 形式发起讨论，而不是直接写代码。
+## Submitting a pull request
 
-## 行为准则
+1. Fork the repository and create a branch: `fix/xxx` or `feat/xxx`.
+2. Keep commits granular (one thing per commit); commit messages should describe the "why" more than the "what".
+3. Add tests where reasonable; if your change touches rendering or NodeView behavior, note the scenarios you verified manually.
+4. Link the related issue in the PR description (`Closes #12`).
+5. Confirm the direction in a discussion before making large changes — talking early avoids wasted PRs. For controversial changes, prefer starting an issue discussion over writing code.
 
-所有参与者的互动适用 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。简而言之：专业，尊重，对事不对人。
+## Code of conduct
 
-## 开发环境
+All participants are expected to follow the [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). In short: be professional, be respectful, attack problems not people.
 
-见 [README.md](README.md#快速开始) 的"快速开始"一节。
+## Development environment
+
+See the [README quick start](README.md#quick-start) section.

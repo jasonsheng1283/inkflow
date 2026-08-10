@@ -1,70 +1,70 @@
 # Inkflow
 
-> AI 时代的 Typora —— 本地优先的 Markdown 编辑器，AI 原生。
+> The Typora of the AI era — a local-first Markdown editor, AI-native.
 
-[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-Inkflow 是一款本地优先的跨平台 Markdown 编辑器：Web 端与 Windows 桌面端共享同一套编辑内核；所有内容保存在你自己的文件系统里，不锁定任何云服务。AI 能力内生于编辑流程，而非外挂在一个侧边栏。
+Inkflow is a local-first, cross-platform Markdown editor: the Web version and the Windows desktop version share the same editing core. All your content lives in your own filesystem — no cloud lock-in, no proprietary format. AI is native to the editing flow, not bolted on as a sidebar.
 
-## 界面预览
+## Screenshots
 
-![主界面（源码模式）](screenshots/editor-main.jpg)
+![Main view (source mode)](screenshots/editor-main.jpg)
 
-| 分屏视图 | 预览视图 |
+| Split view | Preview view |
 |---|---|
-| ![分屏：左渲染右源码](screenshots/editor-split.jpg) | ![预览：所见即所得](screenshots/editor-preview.jpg) |
+| ![Split: rendered + source](screenshots/editor-split.jpg) | ![Preview: WYSIWYG](screenshots/editor-preview.jpg) |
 
-## 特性
+## Features
 
-- **三态视图**：所有块级元素（Markdown 源码、Mermaid 图表等）都支持 `源码 | 分屏 | 预览` 三种状态，按需切换，互不干扰。
-- **AI 魔法笔**：写作过程中随时调起的 AI 辅助 —— 续写、改写、解释、润色，直接在光标处工作，不打断流。
-- **双端一套内核**：Web 与 Windows 桌面（Tauri）共享编辑器核心，同一份文档两种环境。
-- **本地优先**：你的 Markdown 就是普通文件，存在你的磁盘上。没有云端仓库锁，没有不可导出的格式。
+- **Three-state views** — Every block-level element (Markdown source, Mermaid diagrams, etc.) supports `source | split | preview` states, switchable on demand without interference.
+- **AI Magic Pen** — AI assistance invoked right where you write: continue, rewrite, explain, polish. Works at the cursor without breaking your flow.
+- **One core, two platforms** — Web and Windows desktop (Tauri) share the same editor core; one document, two environments.
+- **Local-first** — Your Markdown is just plain files on your disk. No cloud vault lock-in, no non-exportable format.
 
-## 快速开始
+## Quick start
 
-需要 [Node.js](https://nodejs.org/) ≥ 22。
+Requires [Node.js](https://nodejs.org/) ≥ 22.
 
 ```bash
 npm install
 
-# 浏览器里跑 Web 版
+# Run the Web version in your browser
 npm run dev
 
-# 跑 Windows 桌面版（开发模式，需要 Rust/Tauri 工具链）
+# Run the Windows desktop app (development mode, needs Rust/Tauri toolchain)
 npm run tauri dev
 ```
 
-## 构建
+## Build
 
 ```bash
-# 仅 Web 产物
+# Web build only
 npm run build
 
-# Windows 桌面安装包（NSIS/MSI）
+# Windows desktop installer (NSIS/MSI)
 npm run tauri build
 ```
 
-桌面端构建需要 [Tauri 前置依赖](https://tauri.app/start/prerequisites/)（Rust 工具链 + Windows 平台相关依赖）。
+Desktop builds require the [Tauri prerequisites](https://tauri.app/start/prerequisites/) (Rust toolchain + Windows platform dependencies).
 
-## AI 功能（BYOK）
+## AI features (BYOK)
 
-Inkflow 的 AI 功能采用 **BYOK（Bring Your Own Key）**：你配置自己的 API Key，你的内容在调用时只发送给你自己指定的服务。
+Inkflow's AI features are **BYOK (Bring Your Own Key)**: you configure your own API key, and your content is only ever sent to the endpoint you specify.
 
-AI 提供商连接层独立于本仓库分发，不包含在此源码树中。本仓库提供稳定的适配器接口，任何实现该接口的 provider 适配器都可以被动态加载。
+The AI provider connection layer is distributed separately and is not part of this source tree. This repository ships a stable adapter interface; any provider adapter implementing it can be loaded dynamically.
 
-![AI 对话侧边栏](screenshots/ai-chat.jpg)
+![AI chat sidebar](screenshots/ai-chat.jpg)
 
-### 接入你自己的 AI provider
+### Bring your own AI provider
 
-AI 连接层在 `src/lib/ai.ts`：
+The AI connection layer lives in `src/lib/ai.ts`:
 
-- **协议**：OpenAI 兼容的 `chat/completions` 流式接口。任何支持该协议的服务（OpenAI、DeepSeek、本地 vLLM/Ollama 等）都可以直接接入。
-- **配置**：在设置面板填写 `baseUrl`、`apiKey`、`model` 三项即可（Web 端 Key 存于浏览器 sessionStorage，桌面端由系统密钥槽保管，不落盘明文）。
-- **扩展新 provider**：实现 `streamChat` 的等价能力或直接复用 OpenAI 兼容端点；如果目标服务不兼容该协议，欢迎提 issue 讨论新的适配器接口（见 [CONTRIBUTING](CONTRIBUTING.md) 的边界说明）。
+- **Protocol** — OpenAI-compatible streaming `chat/completions`. Any service supporting this protocol (OpenAI, DeepSeek, local vLLM/Ollama, etc.) can be plugged in directly.
+- **Configuration** — Fill in `baseUrl`, `apiKey`, and `model` in the settings panel (Web: key stored in browser sessionStorage; Desktop: kept in the system keychain, never written to disk in plain text).
+- **Adding a new provider** — Implement an equivalent of `streamChat` or reuse the OpenAI-compatible endpoint directly. If your target service does not speak this protocol, feel free to open an issue to discuss a new adapter interface (see the boundary notes in [CONTRIBUTING](CONTRIBUTING.md)).
 
-## 许可证
+## License
 
-代码以 [AGPL-3.0](LICENSE) 授权。
+The code is licensed under [AGPL-3.0](LICENSE).
 
-注意：AI 提供商连接层及发布适配器是独立组件，以不同条款分发。商业使用（闭源分发、嵌入式商用等）请联系 <jasonsheng1283@gmail.com> 获取商业授权。
+Note: the AI provider connection layer and the publishing adapters are separate components distributed under different terms. For commercial use (closed-source distribution, embedding in commercial services, etc.), contact <jasonsheng1283@gmail.com> for a commercial license.

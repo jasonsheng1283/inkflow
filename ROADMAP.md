@@ -1,36 +1,38 @@
-# 路线图
+# Roadmap
 
-> 状态说明：这是一份公开路线图，展示当前方向，不代表承诺。具体功能是否会落地、以什么形式落地，以实际发布为准。
+> Status note: this is a public roadmap showing current direction, not a commitment. Whether and how specific features ship is subject to actual releases.
 
-## 当前状态
+[English](ROADMAP.md) · [简体中文](ROADMAP.zh-CN.md) · [日本語](ROADMAP.ja.md)
 
-Inkflow 核心编辑器（R1）已完成并开源：三态视图、Mermaid 支持、双端（Web + Windows）已可用。
+## Current status
 
-## 最近完成
+The Inkflow core editor (R1) is complete and open source: three-state views, Mermaid support, and both platforms (Web + Windows) are usable.
 
-- **标记可见性**：块级视觉状态（标记/高亮）在源码、分屏、预览三态中一致呈现。
+## Recently shipped
 
-## 下一步方向
+- **Mark visibility** — block-level visual states (marks/highlights) render consistently across source, split, and preview modes.
 
-### AI 信任机制
+## Next directions
 
-让 AI 的每一次改动都可审计、可回溯、可恢复：
+### AI trust mechanics
 
-- 建议型修改：AI 给出修改建议而非直接覆盖
-- 改动差异（diff）可视化：你始终知道 AI 改了什么
-- 一键还原：可逐步撤销 AI 的修改，回到任意历史点
+Make every AI change auditable, traceable, and reversible:
 
-### 发布闭环付费验证
+- Suggestion-first edits: AI proposes changes instead of overwriting directly
+- Diff visualization: you always know what AI changed
+- One-click revert: step back through AI changes to any earlier point
 
-验证从"写完"到"已发布"的完整闭环，并验证用户是否愿意为"省事"付费。具体形态会在功能落地时公布。
+### Publish pipeline monetization validation
 
-### AI 魔法笔深化
+Validate the complete "written → published" loop, and whether users are willing to pay for convenience. The concrete shape will be announced when the feature ships.
 
-- 上下文改写：基于文档已有内容与风格改写
-- 本地文件模板：一键应用你的常用结构与措辞习惯
+### AI Magic Pen deepening
 
-## 正在考虑（未承诺）
+- Context-aware rewriting: rewrite based on the document's existing content and style
+- Local file templates: apply your common structures and phrasing habits in one click
 
-- 插件生态：稳定块扩展 API，支持第三方自定义块级类型
-- 移动端
-- 协作能力
+## Considering (not committed)
+
+- Plugin ecosystem: a stable block extension API for third-party custom block types
+- Mobile support
+- Collaboration capabilities

@@ -6,9 +6,13 @@
 
 Inkflow はローカルファーストのクロスプラットフォーム Markdown エディタです。Web 版と Windows デスクトップ版は同じ編集コアを共有し、すべてのコンテンツは自分のファイルシステムに保存されます。クラウドへのロックインも、独自フォーマットへの閉じ込めもありません。AI はサイドバーに外付けされるのではなく、編集フローに内蔵されています。
 
-<!-- TODO: 実際のスクリーンショットに差し替え -->
-![エディタのメイン画面](screenshots/editor-main.png)
-![三状態ビュー](screenshots/three-state.png)
+## スクリーンショット
+
+![メイン画面（ソースモード）](screenshots/editor-main.jpg)
+
+| スプリットビュー | プレビュー |
+|---|---|
+| ![スプリット：レンダリング+ソース](screenshots/editor-split.jpg) | ![プレビュー：WYSIWYG](screenshots/editor-preview.jpg) |
 
 ## 特徴
 
@@ -48,6 +52,8 @@ npm run tauri build
 Inkflow の AI 機能は **BYOK（Bring Your Own Key）** 方式です。自分で API キーを設定し、コンテンツは自分が指定したエンドポイントにのみ送信されます。
 
 AI プロバイダ接続層は別途配布されており、このソースツリーには含まれません。本リポジトリは安定したアダプタインターフェースを提供しており、このインターフェースを実装するプロバイダアダプタは動的に読み込むことができます。
+
+![AI チャットサイドバー](screenshots/ai-chat.jpg)
 
 ### 自分で AI プロバイダを接続する
 

@@ -6,9 +6,13 @@
 
 Inkflow is a local-first, cross-platform Markdown editor: the Web version and the Windows desktop version share the same editing core. All your content lives in your own filesystem — no cloud lock-in, no proprietary format. AI is native to the editing flow, not bolted on as a sidebar.
 
-<!-- TODO: replace with real screenshots -->
-![Editor main view](screenshots/editor-main.png)
-![Three-state view](screenshots/three-state.png)
+## Screenshots
+
+![Main view (source mode)](screenshots/editor-main.jpg)
+
+| Split view | Preview view |
+|---|---|
+| ![Split: rendered + source](screenshots/editor-split.jpg) | ![Preview: WYSIWYG](screenshots/editor-preview.jpg) |
 
 ## Features
 
@@ -48,6 +52,8 @@ Desktop builds require the [Tauri prerequisites](https://tauri.app/start/prerequ
 Inkflow's AI features are **BYOK (Bring Your Own Key)**: you configure your own API key, and your content is only ever sent to the endpoint you specify.
 
 The AI provider connection layer is distributed separately and is not part of this source tree. This repository ships a stable adapter interface; any provider adapter implementing it can be loaded dynamically.
+
+![AI chat sidebar](screenshots/ai-chat.jpg)
 
 ### Bring your own AI provider
 

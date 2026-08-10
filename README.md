@@ -6,9 +6,13 @@
 
 Inkflow 是一款本地优先的跨平台 Markdown 编辑器：Web 端与 Windows 桌面端共享同一套编辑内核；所有内容保存在你自己的文件系统里，不锁定任何云服务。AI 能力内生于编辑流程，而非外挂在一个侧边栏。
 
-<!-- TODO: 替换为真实截图 -->
-![编辑器主界面](screenshots/editor-main.png)
-![三态视图](screenshots/three-state.png)
+## 界面预览
+
+![主界面（源码模式）](screenshots/editor-main.jpg)
+
+| 分屏视图 | 预览视图 |
+|---|---|
+| ![分屏：左渲染右源码](screenshots/editor-split.jpg) | ![预览：所见即所得](screenshots/editor-preview.jpg) |
 
 ## 特性
 
@@ -48,6 +52,8 @@ npm run tauri build
 Inkflow 的 AI 功能采用 **BYOK（Bring Your Own Key）**：你配置自己的 API Key，你的内容在调用时只发送给你自己指定的服务。
 
 AI 提供商连接层独立于本仓库分发，不包含在此源码树中。本仓库提供稳定的适配器接口，任何实现该接口的 provider 适配器都可以被动态加载。
+
+![AI 对话侧边栏](screenshots/ai-chat.jpg)
 
 ### 接入你自己的 AI provider
 

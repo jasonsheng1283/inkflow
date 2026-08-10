@@ -1,70 +1,92 @@
-# Inkflow
+# ✒️ Inkflow
 
-> AI 時代の Typora —— ローカルファーストの Markdown エディタ、AI ネイティブ。
+> **AI 時代の Typora** —— ローカルファースト、AI ネイティブの Markdown エディタ（Web & Windows）。
+
+[![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-orange)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jasonsheng1283/inkflow?label=release)](https://github.com/jasonsheng1283/inkflow/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/jasonsheng1283/inkflow/ci.yml?branch=main&label=CI)](https://github.com/jasonsheng1283/inkflow/actions)
+[![tests](https://img.shields.io/badge/tests-36%20passing-brightgreen)]()
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)]()
+[![Tauri](https://img.shields.io/badge/Tauri-2-24C8D8?logo=tauri&logoColor=white)]()
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)]()
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-Inkflow はローカルファーストのクロスプラットフォーム Markdown エディタです。Web 版と Windows デスクトップ版は同じ編集コアを共有し、すべてのコンテンツは自分のファイルシステムに保存されます。クラウドへのロックインも、独自フォーマットへの閉じ込めもありません。AI はサイドバーに外付けされるのではなく、編集フローに内蔵されています。
+**Word のように Markdown を書く。AI をペンに——サイドバーのチャットボットではなく。**
 
-## スクリーンショット
+Inkflow はクロスプラットフォームの Markdown エディタで、**Web と Windows** で同じ編集コアを共有します。ドキュメントはディスク上の普通の `.md` ファイル——クラウドへのロックインも、独自フォーマットも、アカウントも不要です。AI は編集フローに内蔵されています：テキストを選択して `Ctrl+K` を押すと、diff 確認・元に戻せるインライン書き換えが得られます。
 
-![メイン画面（ソースモード）](screenshots/editor-main.jpg)
+![Inkflow メイン画面](screenshots/editor-preview.jpg)
 
-| スプリットビュー | プレビュー |
+---
+
+## ✨ Inkflow を選ぶ理由
+
+| | |
 |---|---|
-| ![スプリット：レンダリング+ソース](screenshots/editor-split.jpg) | ![プレビュー：WYSIWYG](screenshots/editor-preview.jpg) |
+| 🖋️ **三状態ビュー** | すべてのブロック要素（Markdown ソース、Mermaid 図、表、数式……）が `ソース \| スプリット \| プレビュー` をサポート。ブロック単位で切り替え、迷子になりません。 |
+| 🪄 **AI マジックペン** | *AI はペンであり、会話ではありません。* 選択 → `Ctrl+K` → 推敲 / 書き換え / 拡張 / 翻訳 → インライン提案 → diff → 元に戻す。 |
+| 🔒 **ローカルファースト + BYOK** | ファイルはディスク上のプレーンな Markdown。AI キーはあなたのもの——コンテンツは指定したエンドポイントにのみ送信されます。 |
+| 🖥️ 🌐 **1 つのコア、2 つのプラットフォーム** | 同じ編集コアがブラウザでもネイティブ Windows アプリ（Tauri）でも動作します。 |
+| 📦 **豊富な構文、ネイティブ対応** | 脚注、タスクリスト、表、取り消し線、KaTeX 数式、Mermaid 図——すべて組み込み、プラグイン不要。 |
 
-## 特徴
+## 🆚 Inkflow vs 既存エディタ
 
-- **三状態ビュー** — Markdown ソース、Mermaid 図など、すべてのブロック要素が `ソース | スプリット | プレビュー` の 3 状態をサポート。必要に応じて切り替えられ、互いに干渉しません。
-- **AI マジックペン** — 執筆中にいつでも呼び出せる AI アシスタント。続きを書く・書き換え・説明・推敲を、カーソル位置で直接実行し、執筆の流れを遮りません。
-- **1 つのコア、2 つのプラットフォーム** — Web 版と Windows デスクトップ版（Tauri）が同じ編集コアを共有。1 つのドキュメントを 2 つの環境で利用できます。
-- **ローカルファースト** — あなたの Markdown はディスク上の普通のファイルです。クラウド保管庫によるロックインも、エクスポート不能な形式もありません。
+現在の市場の隙間分析に基づく——**「AI ネイティブな Markdown エディタ」はまだ誰も占有していません**：
 
-## クイックスタート
+| | **Inkflow** | Typora | Mark Text | Obsidian | Notion |
+|---|---|---|---|---|---|
+| WYSIWYG 編集 | ✅ | ✅ | ✅ | ⚠️ | ⚠️ |
+| **AI ネイティブ編集**（インライン、チャットボットではない） | ✅ | ❌ | ❌ | プラグインのみ | アドオン |
+| ローカルファーストの `.md` ファイル | ✅ | ✅ | ✅ | ✅ | ❌ |
+| Web 版、同じコア | ✅ | ❌ | ❌ | ❌ | ✅ |
+| オープンソース | ✅ AGPL-3.0 | ❌ | ✅ | ❌ | ❌ |
+| アカウント不要 / クラウドロックインなし | ✅ | ✅ | ✅ | ✅ | ❌ |
+
+## 📸 スクリーンショット
+
+| スプリットビュー（レンダリング+ソース） | プレビュービュー（WYSIWYG） |
+|---|---|
+| ![スプリットビュー](screenshots/editor-split.jpg) | ![プレビュービュー](screenshots/editor-preview.jpg) |
+
+![AI チャットサイドバー](screenshots/ai-chat.jpg)
+
+## 🚀 クイックスタート
 
 [Node.js](https://nodejs.org/) ≥ 22 が必要です。
 
 ```bash
-npm install
-
-# Web 版をブラウザで起動
-npm run dev
-
-# Windows デスクトップ版を起動（開発モード、Rust/Tauri ツールチェーンが必要）
-npm run tauri dev
+npm install        # 依存関係をインストール
+npm run dev        # Web 版をブラウザで起動
+npm run tauri dev  # Windows デスクトップ版を起動（開発モード、Rust/Tauri ツールチェーンが必要）
 ```
 
-## ビルド
+## 🛠️ ビルドとパッケージ
 
 ```bash
-# Web 版のみビルド
-npm run build
-
-# Windows デスクトップ用インストーラ（NSIS/MSI）
-npm run tauri build
+npm run build        # Web 版のみビルド
+npm run tauri build  # Windows インストーラ（NSIS/MSI）
 ```
 
 デスクトップ版のビルドには [Tauri の前提条件](https://tauri.app/start/prerequisites/)（Rust ツールチェーン + Windows プラットフォーム依存）が必要です。
 
-## AI 機能（BYOK）
+## 🤖 AI 機能（BYOK）
 
-Inkflow の AI 機能は **BYOK（Bring Your Own Key）** 方式です。自分で API キーを設定し、コンテンツは自分が指定したエンドポイントにのみ送信されます。
-
-AI プロバイダ接続層は別途配布されており、このソースツリーには含まれません。本リポジトリは安定したアダプタインターフェースを提供しており、このインターフェースを実装するプロバイダアダプタは動的に読み込むことができます。
-
-![AI チャットサイドバー](screenshots/ai-chat.jpg)
-
-### 自分で AI プロバイダを接続する
+**Bring Your Own Key。** 設定パネルで `baseUrl`、`apiKey`、`model` を入力するだけ——コンテンツは選択したエンドポイントにのみ送信されます。AI プロバイダ接続層はこのリポジトリとは別に配布され、本リポジトリは安定したアダプタインターフェースを提供します。
 
 AI 接続層は `src/lib/ai.ts` にあります：
 
-- **プロトコル** — OpenAI 互換のストリーミング `chat/completions`。このプロトコルをサポートするサービス（OpenAI、DeepSeek、ローカルの vLLM/Ollama など）はそのまま接続できます。
-- **設定** — 設定パネルで `baseUrl`、`apiKey`、`model` の 3 項目を入力するだけです（Web 版はブラウザの sessionStorage、デスクトップ版はシステムのキーチェーンに保管され、平文でディスクに書き込まれることはありません）。
-- **新しいプロバイダを追加する** — `streamChat` と同等の実装を行うか、OpenAI 互換エンドポイントをそのまま利用してください。対象サービスがこのプロトコルに対応していない場合は、新しいアダプタインターフェースの提案として issue を立ててください（[CONTRIBUTING](CONTRIBUTING.md) の境界の説明を参照）。
+- **プロトコル** — OpenAI 互換のストリーミング `chat/completions`。OpenAI、DeepSeek、ローカルの vLLM/Ollama、その他このプロトコルに対応するサービスで動作します。
+- **拡張** — `streamChat` と同等の実装を行うか、互換エンドポイントを再利用してください。非対応サービスの場合は、新しいアダプタインターフェースの提案として issue を立ててください（境界の説明は [CONTRIBUTING](CONTRIBUTING.md) を参照）。
 
-## ライセンス
+## 🗺️ ロードマップとステータス
 
-コードは [AGPL-3.0](LICENSE) でライセンスされています。
+コアエディタ（R1）はリリース済みでオープンソース化されています。次は **AI 信頼メカニズム**（提案優先の編集、diff の可視化、ワンクリックで元に戻す）と **公開パイプラインの収益化検証**（「手間の省略」への支払い意思を検証）。[ROADMAP](ROADMAP.md) を参照。
 
-注意：AI プロバイダ接続層と公開アダプタは独立したコンポーネントであり、異なる条件で配布されます。商用利用（クローズドソースでの配布、商用サービスへの組み込みなど）については、<jasonsheng1283@gmail.com> まで商用ライセンスについてお問い合わせください。
+## 🤝 コントリビュートとセキュリティ
+
+コアエディタへの貢献を歓迎します——本リポジトリが受け付けるもの（そして意図的に受け付けないもの：AI プロバイダ実装、公開パイプライン、決済ロジック）については [CONTRIBUTING](CONTRIBUTING.md) を参照。脆弱性を発見した場合は [SECURITY](SECURITY.md) に従ってプライベートに報告してください——公開 issue では絶対に報告しないでください。
+
+## 📜 ライセンス
+
+[AGPL-3.0](LICENSE)。AI プロバイダ接続層と公開アダプタは独立したコンポーネントであり、異なる条件で配布されます。商用利用（クローズドソースでの配布、商用製品への組み込み）については <jasonsheng1283@gmail.com> までお問い合わせください。

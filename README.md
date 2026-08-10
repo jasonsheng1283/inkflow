@@ -2,6 +2,8 @@
 
 > AI 时代的 Typora —— 本地优先的 Markdown 编辑器，AI 原生。
 
+[简体中文](README.md) · [English](README.en.md) · [日本語](README.ja.md)
+
 Inkflow 是一款本地优先的跨平台 Markdown 编辑器：Web 端与 Windows 桌面端共享同一套编辑内核；所有内容保存在你自己的文件系统里，不锁定任何云服务。AI 能力内生于编辑流程，而非外挂在一个侧边栏。
 
 <!-- TODO: 替换为真实截图 -->

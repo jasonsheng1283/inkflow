@@ -5,6 +5,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { normalizeNewFileName } from "../lib/new-file";
+import { useI18n } from "../i18n";
 
 interface Props {
   open: boolean;
@@ -13,20 +14,21 @@ interface Props {
 }
 
 export function NewFileDialog({ open, onCancel, onConfirm }: Props) {
-  const [value, setValue] = useState("未命名文档");
+  const { t } = useI18n();
+  const [value, setValue] = useState(t("common.untitledDoc"));
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const titleId = useId();
 
   useEffect(() => {
     if (!open) return;
-    setValue("未命名文档");
+    setValue(t("common.untitledDoc"));
     setBusy(false);
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       inputRef.current?.focus();
       inputRef.current?.select();
     }, 0);
-    return () => window.clearTimeout(t);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
   useEffect(() => {
@@ -67,14 +69,14 @@ export function NewFileDialog({ open, onCancel, onConfirm }: Props) {
         aria-labelledby={titleId}
       >
         <div className="modal-header">
-          <h3 id={titleId}>新建文档</h3>
-          <button className="icon-btn" onClick={onCancel} aria-label="取消" disabled={busy}>
+          <h3 id={titleId}>{t("dialog.title")}</h3>
+          <button className="icon-btn" onClick={onCancel} aria-label={t("common.cancel")} disabled={busy}>
             ✕
           </button>
         </div>
         <div className="modal-body">
           <label className="field-label" htmlFor="new-file-name">
-            文件名
+            {t("dialog.filenameLabel")}
           </label>
           <input
             id="new-file-name"
@@ -82,7 +84,7 @@ export function NewFileDialog({ open, onCancel, onConfirm }: Props) {
             className="input"
             value={value}
             disabled={busy}
-            placeholder="未命名文档"
+            placeholder={t("common.untitledDoc")}
             aria-describedby="new-file-hint"
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
@@ -93,15 +95,15 @@ export function NewFileDialog({ open, onCancel, onConfirm }: Props) {
             }}
           />
           <p id="new-file-hint" className="field-hint" style={{ marginTop: 8 }}>
-            可省略扩展名（将自动补 `.md`）；非法字符会自动替换。
+            {t("dialog.newDocHint")}
           </p>
         </div>
         <div className="modal-footer">
           <button className="btn btn-ghost btn-md" onClick={onCancel} disabled={busy}>
-            取消
+            {t("common.cancel")}
           </button>
           <button className="btn btn-primary btn-md" onClick={() => void submit()} disabled={busy}>
-            {busy ? "创建中…" : "创建"}
+            {busy ? t("dialog.creating") : t("common.create")}
           </button>
         </div>
       </div>

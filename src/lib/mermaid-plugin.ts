@@ -11,6 +11,7 @@ import type { NodeViewConstructor, NodeView } from "@milkdown/prose/view";
 import type { Node as ProseNode } from "@milkdown/prose/model";
 import { TextSelection } from "@milkdown/prose/state";
 
+import { tt } from "../i18n";
 export type MermaidBlockMode = "source" | "split" | "preview";
 
 function getMermaidTheme(): "dark" | "default" {
@@ -69,7 +70,7 @@ export function safeSetSvg(container: HTMLElement, svg: string) {
   const holder = document.createElement("div");
   holder.innerHTML = svg.trim();
   const el = holder.querySelector("svg");
-  if (!el) throw new Error("无效的 SVG 输出");
+  if (!el) throw new Error(tt("mermaid.invalidSvg"));
 
   el.querySelectorAll("script").forEach((n) => n.remove());
   const scrub = (node: Element) => {
@@ -145,30 +146,30 @@ async function renderMermaid(
     container.replaceChildren();
     status.textContent = "";
     status.classList.add("hidden");
-    errBox.textContent = "Mermaid 代码块为空";
+    errBox.textContent = tt("mermaid.empty");
     errBox.classList.remove("hidden");
     return;
   }
-  status.textContent = "图表渲染中…";
+  status.textContent = tt("mermaid.loading");
   status.classList.remove("hidden");
   errBox.classList.add("hidden");
   errBox.textContent = "";
   try {
-    const mermaid = await withTimeout(getMermaid(), 15000, "加载 Mermaid");
+    const mermaid = await withTimeout(getMermaid(), 15000, tt("mermaid.render"));
     if (gen() !== myGen) return;
     const id = `mmd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const { svg } = await withTimeout(mermaid.render(id, trimmed), 15000, "Mermaid 渲染");
+    const { svg } = await withTimeout(mermaid.render(id, trimmed), 15000, tt("mermaid.render"));
     if (gen() !== myGen) return;
-    if (!svg?.trim()) throw new Error("Mermaid 返回空 SVG");
+    if (!svg?.trim()) throw new Error(tt("mermaid.empty"));
     safeSetSvg(container, svg);
-    if (!container.querySelector("svg")) throw new Error("SVG 未能插入预览区");
+    if (!container.querySelector("svg")) throw new Error(tt("mermaid.svgFailed"));
     status.textContent = "";
     status.classList.add("hidden");
   } catch (e) {
     if (gen() !== myGen) return;
     container.replaceChildren();
     status.classList.add("hidden");
-    errBox.textContent = `Mermaid 渲染失败：${e instanceof Error ? e.message : String(e)}`;
+    errBox.textContent = `${tt("mermaid.render")}失败：${e instanceof Error ? e.message : String(e)}`;
     errBox.classList.remove("hidden");
   }
 }
@@ -219,7 +220,7 @@ const mermaidNodeView: NodeViewConstructor = (node, view, getPos) => {
   const switcher = document.createElement("div");
   switcher.className = "mermaid-view-switch";
   switcher.setAttribute("role", "group");
-  switcher.setAttribute("aria-label", "Mermaid 视图切换");
+  switcher.setAttribute("aria-label", tt("mermaid.switchView"));
 
   const mkBtn = (m: MermaidBlockMode, label: string, title: string) => {
     const btn = document.createElement("button");
@@ -231,9 +232,9 @@ const mermaidNodeView: NodeViewConstructor = (node, view, getPos) => {
     if (m === mode) btn.classList.add("active");
     return btn;
   };
-  const btnSource = mkBtn("source", "源码", "只显示 Mermaid 源码");
-  const btnSplit = mkBtn("split", "分屏", "源码与图表对照");
-  const btnPreview = mkBtn("preview", "预览", "只显示渲染图表");
+  const btnSource = mkBtn("source", tt("toolbar.source"), tt("mermaid.sourceOnly"));
+  const btnSplit = mkBtn("split", tt("toolbar.split"), tt("mermaid.splitCompare"));
+  const btnPreview = mkBtn("preview", tt("toolbar.preview"), tt("mermaid.previewOnly"));
   switcher.append(btnSource, btnSplit, btnPreview);
   toolbar.append(lang, switcher);
 
@@ -341,7 +342,7 @@ const mermaidNodeView: NodeViewConstructor = (node, view, getPos) => {
         if (readCode().trim()) scheduleRender();
         else if (wantsChart() && !preview.querySelector("svg")) {
           status.classList.add("hidden");
-          errBox.textContent = "Mermaid 代码块为空或尚未同步";
+          errBox.textContent = tt("mermaid.emptyNotSynced");
           errBox.classList.remove("hidden");
         }
       }, 120);

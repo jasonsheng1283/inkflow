@@ -27,6 +27,7 @@ import { mermaidPlugin } from "../lib/mermaid-plugin";
 import { getBlockSourceApprox, markVisibilityPlugin } from "../lib/mark-visibility-plugin";
 import { blockDragPlugin } from "../lib/block-drag-plugin";
 import "./editor-milkdown.css";
+import { useI18n } from "../i18n";
 
 export interface EditorHandle {
   getMarkdown: () => string;
@@ -111,6 +112,7 @@ export function InkflowEditor({
   sourceContent,
   onSourceChange,
 }: Props) {
+  const { t } = useI18n();
   const mountRef = useRef<HTMLDivElement>(null);
   const sourceRef = useRef<HTMLTextAreaElement>(null);
   const [isEmpty, setIsEmpty] = useState(() => !initialMarkdown.trim());
@@ -342,8 +344,8 @@ export function InkflowEditor({
               return lines[lineIdx] ?? "";
             }
             const view = editor.action((ctx) => ctx.get(editorViewCtx));
-            if (!view) return "(无法读取当前块)";
-            return getBlockSourceApprox(view.state) ?? "(当前块无文本)";
+            if (!view) return t("editor.canNotReadBlock");
+            return getBlockSourceApprox(view.state) ?? t("editor.currentBlockNoText");
           });
         },
         clearBlockPeek: () => setBlockPeekRef.current(null),
@@ -547,15 +549,15 @@ export function InkflowEditor({
             }}
             spellCheck={false}
             autoFocus={!isSplit}
-            placeholder="在这里直接输入 Markdown…"
+            placeholder={t("editor.placeholder")}
           />
         </div>
       )}
 
       {blockPeek !== null && (
-        <div className="block-source-peek" role="dialog" aria-label="当前块源码预览">
+        <div className="block-source-peek" role="dialog" aria-label={t("editor.blockSourcePreview")}>
           <div className="block-source-peek-head">
-            <span>块源码预览</span>
+            <span>{t("editor.blockSourcePeek")}</span>
             <span className="block-source-peek-hint">Ctrl+\ 关闭 · Esc</span>
           </div>
           <pre className="block-source-peek-body">{blockPeek}</pre>

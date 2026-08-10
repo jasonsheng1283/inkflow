@@ -11,18 +11,18 @@ describe("ai-cross-doc", () => {
     const long = "x".repeat(CROSS_DOC_CHARS + 10);
     const out = truncateDocContent(long);
     expect(out.length).toBeLessThan(long.length);
-    expect(out).toContain("已截断");
+    expect(out).toContain("truncated");
   });
 
   it("appends extra docs", () => {
     const out = appendCrossDocContext("主文", [{ name: "b.md", content: "BBB" }]);
     expect(out).toContain("主文");
-    expect(out).toContain("附加文档：b.md");
+    expect(out).toContain("Attached doc: b.md");
     expect(out).toContain("BBB");
   });
 
   it("labels cross-doc", () => {
-    expect(crossDocLabel(0, "全文上下文")).toBe("全文上下文");
-    expect(crossDocLabel(2, "全文上下文")).toBe("全文上下文 + 跨文档×2");
+    expect(crossDocLabel(0, "full context")).toBe("full context");
+    expect(crossDocLabel(2, "full context")).toBe("full context + cross-doc×2");
   });
 });

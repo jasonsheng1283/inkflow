@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import { ListTree } from "lucide-react";
+import { useI18n } from "../i18n";
 
 export interface Heading {
   text: string;
@@ -16,6 +17,7 @@ interface OutlineProps {
 }
 
 export function Outline({ headings, onJump }: OutlineProps) {
+  const { t } = useI18n();
   const [active, setActive] = useState(0);
 
   const visible = headings.filter((h) => h.level <= 3);
@@ -28,9 +30,9 @@ export function Outline({ headings, onJump }: OutlineProps) {
     return (
       <aside className="outline">
         <div className="outline-title">
-          <ListTree size={12} /> 大纲
+          <ListTree size={12} /> {t("outline.title")}
         </div>
-        <div className="outline-empty">标题会出现在这里。使用 # 创建标题。</div>
+        <div className="outline-empty">{t("outline.emptyHint")}</div>
       </aside>
     );
   }
@@ -38,7 +40,7 @@ export function Outline({ headings, onJump }: OutlineProps) {
   return (
     <aside className="outline">
       <div className="outline-title">
-        <ListTree size={12} /> 大纲
+        <ListTree size={12} /> {t("outline.title")}
       </div>
       <ul className="outline-list" role="list">
         {visible.map((h, i) => (
@@ -52,7 +54,7 @@ export function Outline({ headings, onJump }: OutlineProps) {
               onJump(i);
             }}
           >
-            {h.text || "（无标题）"}
+            {h.text || t("outline.noTitle")}
           </li>
         ))}
       </ul>

@@ -14,8 +14,10 @@ import {
   type DocEntry,
 } from "../lib/manifest";
 import { saveSettings, type Settings } from "../lib/settings";
-import { WELCOME_MD } from "../lib/welcome";
+import { getWelcomeDoc } from "../lib/welcome";
+import { useAppLang } from "../i18n";
 import { normalizeNewFileName } from "../lib/new-file";
+import { useI18n } from "../i18n";
 
 export type DocToast = (kind: "ok" | "err" | "info", msg: string, action?: string) => void;
 
@@ -36,6 +38,8 @@ export type UseDocumentActionsOpts = {
 };
 
 export function useDocumentActions(opts: UseDocumentActionsOpts) {
+  const lang = useAppLang();
+  const { t } = useI18n();
   const {
     fs,
     toast,
@@ -72,7 +76,7 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
         const content = await fs.readFile(path);
         await openDoc({ path, name, content });
       } catch {
-        toast("err", "读取文件失败");
+        toast("err", t("toast.readFailed"));
       }
     },
     [fs, openDoc, toast]
@@ -94,8 +98,8 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
   const handleOpenWelcome = useCallback(() => {
     const d: OpenDocument = {
       path: "/drafts/welcome.md",
-      name: "欢迎使用.md",
-      content: WELCOME_MD,
+      name: t("sidebar.welcomeDocName"),
+      content: getWelcomeDoc(lang),
       isDraft: true,
     };
     void openDoc(d);
@@ -107,7 +111,7 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
       saveSettings(next);
       return next;
     });
-    toast("ok", "已删除欢迎条目，设置中可重新创建");
+    toast("ok", t("toast.deleteWelcomeDone"));
   }, [setSettings, toast]);
 
   const handleRecreateWelcome = useCallback(() => {
@@ -124,7 +128,7 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
       const d = await fs.openFileDialog();
       if (d) await openDoc(d);
     } catch (e) {
-      toast("err", `打开失败：${e instanceof Error ? e.message : "未知错误"}`);
+      toast("err", t("toast.openFailedMsg", { msg: e instanceof Error ? e.message : t("toast.unknownError") }));
     }
   }, [fs, openDoc, toast]);
 
@@ -151,7 +155,7 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
     try {
       await walk(dir);
     } catch {
-      toast("err", "读取文件夹失败");
+      toast("err", t("toast.readFolderFailed"));
       return;
     }
     const before = loadManifest().length;
@@ -159,14 +163,14 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
     const added = loadManifest().length - before;
     toast(
       added > 0 ? "ok" : "info",
-      added > 0 ? `已添加${added} 个文档` : "文件夹中没有新的 Markdown 文件"
+      added > 0 ? t("toast.addedDocs", { n: added }) : t("toast.noNewMd")
     );
   }, [fs, handleOpenDialog, setDocs, toast]);
 
   /** @param rawName 已规范化或用户输入；省略则用默认「未命名文档.md」（删光后兜底） */
   const handleNewFile = useCallback(
     async (rawName?: string) => {
-      const name = normalizeNewFileName(rawName ?? "未命名文档");
+      const name = normalizeNewFileName(rawName ?? t("common.untitledDoc"));
       const path = await (async () => {
         if (fs.isDesktop) {
           if (!docRef.current.path.startsWith("/drafts")) {
@@ -186,7 +190,7 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
           }
           const home = await fs.homeDir?.();
           if (home) return `${home.replace(/[\\/]$/, "")}/${name}`;
-          toast("info", "请选择文档存放位置");
+          toast("info", t("toast.selectLocation"));
           return null;
         }
         return `/drafts/${name}`;
@@ -226,7 +230,7 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
         }
       }
       setSidebarKey((k) => k + 1);
-      toast("ok", "已移出列表，磁盘文件保留");
+      toast("ok", t("toast.removedFromList"));
       return true;
     },
     [docRef, fs, handleNewFile, openDoc, setDocs, setSidebarKey, toast]

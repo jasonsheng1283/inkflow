@@ -6,6 +6,7 @@
 // ============================================================
 
 import { useEffect } from "react";
+import { useI18n } from "../i18n";
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -25,14 +26,15 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmText = "确认",
-  cancelText = "取消",
+  confirmText,
+  cancelText,
   secondaryText,
   onSecondary,
   danger = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  const { t } = useI18n();
   // Esc 取消：捕获阶段处理并阻止冒泡（保证只关本弹窗，不触发下层浮层 Esc）
   useEffect(() => {
     if (!open) return;
@@ -58,7 +60,7 @@ export function ConfirmDialog({
       <div className="modal modal-s confirm-dialog" role="alertdialog" aria-modal="true" aria-label={title}>
         <div className="modal-header">
           <h3>{title}</h3>
-          <button className="icon-btn" onClick={onCancel} aria-label="取消">
+          <button className="icon-btn" onClick={onCancel} aria-label={t("common.cancel")}>
             ✕
           </button>
         </div>
@@ -72,10 +74,10 @@ export function ConfirmDialog({
             </button>
           )}
           <button className="btn btn-ghost btn-md" onClick={onCancel}>
-            {cancelText}
+            {cancelText ?? t("common.cancel")}
           </button>
           <button className={`btn btn-md ${danger ? "btn-danger" : "btn-primary"}`} onClick={onConfirm} autoFocus>
-            {confirmText}
+            {confirmText ?? t("common.confirm")}
           </button>
         </div>
       </div>

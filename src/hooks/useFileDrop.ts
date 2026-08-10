@@ -10,6 +10,7 @@ import {
   fileNameFromPath,
 } from "../lib/file-drop";
 import { ensurePathAccess, type FsBackend, type OpenDocument } from "../lib/fs";
+import { useI18n } from "../i18n";
 
 export type DropToast = (kind: "ok" | "err" | "info", msg: string) => void;
 
@@ -21,18 +22,19 @@ type Opts = {
 };
 
 export function useFileDrop({ fs, toast, openMany }: Opts) {
+  const { t } = useI18n();
   const [dragging, setDragging] = useState(false);
 
   const handleMdDocs = useCallback(
     async (docs: OpenDocument[], skipped: number) => {
       if (skipped > 0) {
-        toast("info", `已忽略 ${skipped} 个非 Markdown 文件（仅支持 .md / .markdown / .txt）`);
+        toast("info", t("toast.ignoredFiles", { n: skipped }));
       }
       if (docs.length === 0) return;
       await openMany(docs);
       toast(
         "ok",
-        docs.length === 1 ? `已打开 ${docs[0].name}` : `已打开 ${docs.length} 个文档`
+        docs.length === 1 ? t("toast.openedOne", { name: docs[0].name }) : t("toast.openedMany", { n: docs.length })
       );
     },
     [openMany, toast]
@@ -48,7 +50,7 @@ export function useFileDrop({ fs, toast, openMany }: Opts) {
           const content = await fs.readFile(path);
           docs.push({ path, name: fileNameFromPath(path), content });
         } catch {
-          toast("err", `无法读取 ${fileNameFromPath(path)}`);
+          toast("err", t("toast.readFailedFile", { name: fileNameFromPath(path) }));
         }
       }
       await handleMdDocs(docs, other.length);
@@ -71,7 +73,7 @@ export function useFileDrop({ fs, toast, openMany }: Opts) {
             isDraft: true,
           });
         } catch {
-          toast("err", `无法读取 ${file.name}`);
+          toast("err", t("toast.readFailedFile", { name: file.name }));
         }
       }
       await handleMdDocs(docs, other.length);

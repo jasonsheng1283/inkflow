@@ -6,6 +6,7 @@
 //   Record<docPath, AiSession[]>
 // ============================================================
 
+import { tt } from "../i18n";
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
@@ -97,7 +98,7 @@ export function migrateDocSessions(oldPath: string, newPath: string): void {
 export function newAiSession(): AiSession {
   return {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    title: "新会话",
+    title: tt("ai.newSession"),
     createdAt: Date.now(),
     updatedAt: Date.now(),
     messages: [],

@@ -4,6 +4,7 @@
 // Web 端：File System Access API + localStorage 草稿（降级）
 // ============================================================
 
+import { tt } from "../i18n";
 export interface FileEntry {
   name: string;
   path: string;
@@ -73,7 +74,7 @@ class TauriFs implements FsBackend {
     const picked = await open({
       multiple: false,
       filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }],
-      title: "打开 Markdown 文件",
+      title: tt("sidebar.openFile"),
     });
     if (!picked || Array.isArray(picked)) return null;
     const path = picked as string;
@@ -83,7 +84,7 @@ class TauriFs implements FsBackend {
       const content = (await tauriInvoke("read_text_file", { path })) as string;
       return { path, name, content };
     } catch (e) {
-      throw new Error(`读取文件失败：${e}`);
+      throw new Error(tt("fs.openFailedMsg", { e: String(e) }));
     }
   }
 
@@ -141,7 +142,7 @@ class TauriFs implements FsBackend {
     const path = await save({
       defaultPath: name,
       filters: [{ name: "Markdown", extensions: ["md"] }],
-      title: "导出 Markdown",
+      title: tt("fs.exportMarkdown"),
     });
     if (!path) return false;
     await registerAllowedPath(path);

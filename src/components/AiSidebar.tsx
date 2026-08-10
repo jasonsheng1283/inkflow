@@ -24,6 +24,7 @@ import {
 import { Send, X, Copy, CornerDownLeft, ChevronDown, Quote, FilePenLine, Files } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { unwrapAiMarkdown } from "../lib/ai-writeback";
+import { useI18n } from "../i18n";
 
 export type AiSiblingDoc = { path: string; name: string };
 
@@ -59,6 +60,7 @@ export function AiSidebar({
   onInsert,
   onReplaceDoc,
 }: Props) {
+  const { t } = useI18n();
   const [sessions, setSessions] = useState<AiSession[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const [input, setInput] = useState("");
@@ -151,7 +153,7 @@ export function AiSidebar({
     // 上下文：有选区用引用，无选区默认全文（产品决策）+ 可选跨文档
     const sel = activeSelection.trim();
     let contextSource = sel ? sel : fullDoc;
-    const baseLabel = sel ? `引用已选 ${sel.length} 字` : "全文上下文";
+    const baseLabel = sel ? t("ai.quoteSelected", { n: sel.length }) : t("ai.fullContext");
 
     const extras: CrossDocPiece[] = [];
     for (const path of crossPaths.slice(0, CROSS_DOC_MAX)) {
@@ -258,13 +260,13 @@ export function AiSidebar({
   };
 
   return (
-    <aside className="ai-sidebar" aria-label="AI 对话">
+    <aside className="ai-sidebar" aria-label={t("ai.chatTitle")}>
       <div className="ai-sidebar-head">
-        <span className="ai-sidebar-title">AI 对话</span>
+        <span className="ai-sidebar-title">{t("ai.chatTitle")}</span>
         <span className="ai-sidebar-doc" title={docPath}>
           {docName}
         </span>
-        <button className="icon-btn" onClick={handleClose} aria-label="关闭 AI 对话 (Esc)">
+        <button className="icon-btn" onClick={handleClose} aria-label={t("ai.closeChat")}>
           <X size={16} />
         </button>
       </div>
@@ -275,14 +277,14 @@ export function AiSidebar({
           <button
             className="ai-session-current"
             onClick={() => setListOpen((v) => !v)}
-            title="切换会话"
+            title={t("ai.switchSession")}
           >
-            <span className="ai-session-name">{activeSession?.title ?? "新会话"}</span>
+            <span className="ai-session-name">{activeSession?.title ?? t("ai.newSession")}</span>
             <ChevronDown size={12} />
           </button>
           {listOpen && (
             <div className="ai-session-list">
-              <div className="ai-session-list-title">本文档会话（{sessions.length}）</div>
+              <div className="ai-session-list-title">{t("ai.sessionListTitle", { n: sessions.length })}</div>
               {sessions.map((s) => (
                 <button
                   key={s.id}
@@ -294,14 +296,14 @@ export function AiSidebar({
                 >
                   <span className="ai-session-item-name">{s.title}</span>
                   <span className="ai-session-meta">
-                    {s.messages.length ? `${s.messages.length} 条` : "空"}
+                    {s.messages.length ? t("ai.sessionCount", { n: s.messages.length }) : t("common.empty")}
                   </span>
                 </button>
               ))}
             </div>
           )}
         </div>
-        <button className="ai-session-new" onClick={newSession} title="新建会话">
+        <button className="ai-session-new" onClick={newSession} title={t("ai.newSession")}>
           ＋ 新建
         </button>
       </div>
@@ -309,9 +311,9 @@ export function AiSidebar({
       <div className="ai-sidebar-list" ref={listRef}>
         {messages.length === 0 && (
           <div className="ai-sidebar-empty">
-            <p>和 AI 一起打磨「{docName}」，不离开编辑器。</p>
-            <p className="hint">试试：「帮我把开头改得更吸引人」</p>
-            <p className="hint">选中一段文字后发送，AI 会以选中内容为上下文。</p>
+            <p>{t("ai.welcomeTitle", { name: docName })}</p>
+            <p className="hint">{t("ai.welcomeTry")}</p>
+            <p className="hint">{t("ai.welcomeSelect")}</p>
           </div>
         )}
         {messages.map((m, i) => (
@@ -324,8 +326,8 @@ export function AiSidebar({
               {m.status === "streaming" && <span className="ai-cursor" />}
               {m.status === "error" && (
                 <div className="ai-msg-error-hint">
-                  生成失败。请检查设置中的 API 地址与 Key，或重试。
-                  {!isTauriRuntime && "（Web 版若为 CORS/网络错误，请使用桌面版）"}
+                  {t("ai.genFailed")}
+                  {!isTauriRuntime && t("ai.webCorsNote")}
                 </div>
               )}
             </div>
@@ -334,23 +336,23 @@ export function AiSidebar({
                 <button
                   className="ai-action-btn"
                   onClick={() => onInsert(m.content)}
-                  title="插入到光标处（以提案块形式）"
+                  title={t("ai.insertAtCursor")}
                 >
-                  <CornerDownLeft size={12} /> 插入到光标处
+                  <CornerDownLeft size={12} /> {t("ai.insertAtCursor")}
                 </button>
                 <button
                   className="ai-action-btn"
                   onClick={() => setWritebackText(m.content)}
-                  title="用本条回复替换整篇文档"
+                  title={t("ai.writeBackFull")}
                 >
-                  <FilePenLine size={12} /> 写回全文
+                  <FilePenLine size={12} /> {t("ai.confirmReplace")}
                 </button>
                 <button
                   className="ai-action-btn"
                   onClick={() => navigator.clipboard?.writeText(m.content)}
-                  title="复制全文"
+                  title={t("ai.copyFull")}
                 >
-                  <Copy size={12} /> 复制
+                  <Copy size={12} /> {t("ai.copyFull")}
                 </button>
               </div>
             )}
@@ -363,7 +365,7 @@ export function AiSidebar({
         {activeSelection.trim() && (
           <div className="ai-ctx-ref">
             <div className="ai-ctx-ref-label">
-              <Quote size={11} /> 已选 {activeSelection.trim().length} 字作为上下文
+              <Quote size={11} /> {t("ai.quotingLabel", { n: activeSelection.trim().length })}
             </div>
             <div className="ai-ctx-ref-text">
               {activeSelection.trim().slice(0, 140)}
@@ -381,12 +383,12 @@ export function AiSidebar({
             disabled={siblingDocs.length === 0}
             title={
               siblingDocs.length === 0
-                ? "文档集中暂无其他文档"
-                : `附加其他文档作上下文（最多 ${CROSS_DOC_MAX} 篇）`
+                ? t("ai.noOtherDoc")
+                : t("ai.crossDocHint", { n: CROSS_DOC_MAX })
             }
           >
             <Files size={12} />
-            跨文档{crossPaths.length > 0 ? ` · ${crossPaths.length}` : ""}
+            {t("ai.crossDoc")}{crossPaths.length > 0 ? ` · ${crossPaths.length}` : ""}
           </button>
           {crossPaths.length > 0 && (
             <div className="ai-cross-chips">
@@ -398,7 +400,7 @@ export function AiSidebar({
                     type="button"
                     className="ai-cross-chip"
                     onClick={() => toggleCrossDoc(p)}
-                    title="取消附加"
+                    title={t("ai.cancelAttach")}
                   >
                     {name.replace(/\.md$/i, "")} ×
                   </button>
@@ -408,8 +410,8 @@ export function AiSidebar({
           )}
         </div>
         {crossPickerOpen && siblingDocs.length > 0 && (
-          <div className="ai-cross-picker" role="listbox" aria-label="选择附加文档">
-            <div className="ai-cross-picker-hint">最多附加 {CROSS_DOC_MAX} 篇（长文自动截断）</div>
+          <div className="ai-cross-picker" role="listbox" aria-label={t("ai.attachDoc")}>
+            <div className="ai-cross-picker-hint">{t("ai.crossDocMaxHint", { n: CROSS_DOC_MAX })}</div>
             {siblingDocs.map((d) => {
               const on = crossPaths.includes(d.path);
               const full = !on && crossPaths.length >= CROSS_DOC_MAX;
@@ -436,7 +438,7 @@ export function AiSidebar({
             ref={inputRef}
             className="ai-sidebar-input"
             value={input}
-            placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+            placeholder={t("ai.inputPlaceholder")}
             rows={2}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -449,14 +451,14 @@ export function AiSidebar({
 
       <ConfirmDialog
         open={writebackText !== null}
-        title="写回全文"
+        title={t("ai.confirmReplace")}
         danger
-        confirmText="替换全文"
+        confirmText={t("ai.replaceFull")}
         message={
           <>
-            将用这条 AI 回复<strong>替换「{docName}」的全部内容</strong>
-            （约 {unwrapAiMarkdown(writebackText ?? "").length} 字）。
-            此操作不可用文档级撤销恢复，建议先保存或导出备份。
+            {t("ai.writebackConfirmMsg", { name: docName })}
+            {t("ai.writebackConfirmWarn", { n: unwrapAiMarkdown(writebackText ?? "").length })}
+            
           </>
         }
         onCancel={() => setWritebackText(null)}

@@ -5,10 +5,14 @@
 // ============================================================
 
 import type { AiConfig } from "./ai";
+import type { Lang } from "../i18n/dict";
+import { tt } from "../i18n";
 export type { AiConfig };
 
 export interface Settings {
   theme: "light" | "dark";
+  /** UI 语言（默认英文；切换即时生效，欢迎文档按初始化时的语言保留） */
+  language: Lang;
   fontSize: 14 | 16 | 18;
   editorWidth: number; // px
   sidebarVisible: boolean;
@@ -31,6 +35,7 @@ const WEB_SECRET_KEY = "inkflow.ai.secret.v1";
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "light",
+  language: "en",
   fontSize: 16,
   editorWidth: 680,
   sidebarVisible: true,
@@ -151,8 +156,8 @@ export function clearRecents(settings: Settings): Settings {
 /** 相对时间文案：刚刚 / N 分钟前 / N 小时前 / N 天前 */
 export function relativeTime(ts: number): string {
   const diff = Date.now() - ts;
-  if (diff < 60_000) return "刚刚";
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
-  return `${Math.floor(diff / 86_400_000)} 天前`;
+  if (diff < 60_000) return tt("time.justNow");
+  if (diff < 3_600_000) return tt("time.minAgo", { n: Math.floor(diff / 60_000) });
+  if (diff < 86_400_000) return tt("time.hourAgo", { n: Math.floor(diff / 3_600_000) });
+  return tt("time.dayAgo", { n: Math.floor(diff / 86_400_000) });
 }

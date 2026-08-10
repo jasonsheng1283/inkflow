@@ -39,6 +39,16 @@
 
 所有参与者的互动适用 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。简而言之：专业，尊重，对事不对人。
 
+## 添加语言
+
+UI 使用轻量内建 i18n 层（`src/i18n/`）实现国际化。添加一种语言：
+
+1. 复制 `src/i18n/en.ts` 为 `src/i18n/<代码>.ts`（如 `fr.ts`）并翻译其中的值。
+2. 在 `src/i18n/dict.ts` 注册：把代码加入 `Lang` 类型和 `LANGS`，然后在 `src/i18n/index.tsx` 中导入并映射你的字典。
+3. 运行 `npx tsc --noEmit` 和 `npx vitest run` 确认每个 key 都有覆盖（缺失的 key 运行时会回退到英文，测试不会静默失败）。
+
+就这些——一个字典文件，零其他改动。
+
 ## 开发环境
 
 见 [README.zh-CN.md](README.zh-CN.md#快速开始) 的"快速开始"一节。

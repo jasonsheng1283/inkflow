@@ -4,6 +4,7 @@
 // ============================================================
 
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useI18n } from "../i18n";
 import {
   AI_COMMANDS,
   AiConfig,
@@ -33,6 +34,7 @@ export function AiCommandMenu({
   onExecute,
   onClose,
 }: CommandMenuProps) {
+  const { t } = useI18n();
   const [filter, setFilter] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -109,7 +111,7 @@ export function AiCommandMenu({
         <input
           ref={inputRef}
           className="ai-menu-input"
-          placeholder="输入指令……（如「改成口语化风格」）"
+          placeholder={t("ai.commandPlaceholder")}
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value);
@@ -121,11 +123,11 @@ export function AiCommandMenu({
           {filter.trim() && !visibleCommands.length ? (
             <div className="ai-menu-item" onMouseDown={() => onExecute("custom", filter.trim())}>
               <span className="icon">✨</span>
-              <span className="label">自定义：{filter.trim()}</span>
+              <span className="label">{t("ai.customLabel", { query: filter.trim() })}</span>
             </div>
           ) : (
             <>
-              <div className="ai-menu-group-title">常用</div>
+              <div className="ai-menu-group-title">{t("ai.groupCommon")}</div>
               {visibleCommands.map((c, i) => (
                 <div
                   key={c.id}
@@ -142,13 +144,13 @@ export function AiCommandMenu({
                 </div>
               ))}
               {!hasSelection && (
-                <div className="ai-menu-group-title" style={{ marginTop: 4 }}>当前无选中文本，可用：续写 / 生成标题</div>
+                <div className="ai-menu-group-title" style={{ marginTop: 4 }}>{t("ai.groupNoSelection")}</div>
               )}
             </>
           )}
         </div>
         <div style={{ padding: "6px 12px", borderTop: "1px solid var(--border)", fontSize: 11, color: "var(--text-tertiary)" }}>
-          ↑↓ 选择 · Enter 执行 · Esc 关闭
+          {t("ai.navHint")}
         </div>
       </div>
     </>
@@ -183,6 +185,7 @@ export function AiProposalBlock({
   onInterrupt,
   onRetry,
 }: ProposalBlockProps) {
+  const { t } = useI18n();
   return (
     <div className="ai-proposal" data-label={`✨ AI ${proposal.commandLabel}`} role="region" aria-label="AI 生成内容，Tab 接受，Esc 拒绝">
       <div className="ai-proposal-body">
@@ -191,7 +194,7 @@ export function AiProposalBlock({
         {proposal.status === "streaming" && !proposal.content && (
           <span className="ai-proposal-status">
             <span className="status-dot accent" style={{ display: "inline-block" }} />
-            连接中… AI 思考中…
+            {t("ai.connecting")}
           </span>
         )}
       </div>
@@ -205,35 +208,35 @@ export function AiProposalBlock({
       {proposal.status === "streaming" && proposal.content && (
         <div className="ai-proposal-status">
           <span className="status-dot accent" />
-          生成中…（Esc 中断）
+          {t("ai.generating")}
           <button className="btn btn-ghost btn-sm" onClick={onInterrupt} style={{ marginLeft: "auto" }}>
-            中断
+            {t("ai.interrupt")}
           </button>
         </div>
       )}
 
       {proposal.status === "interrupted" && (
-        <div className="ai-proposal-status">已中断 · 保留部分内容</div>
+        <div className="ai-proposal-status">{t("ai.interrupted")}</div>
       )}
 
       {proposal.status !== "streaming" && proposal.status !== "error" && (
         <div className="ai-proposal-actions">
-          <button className="btn btn-primary btn-sm" onClick={onAccept} title="接受（Tab）">
-            ✓ 接受
+          <button className="btn btn-primary btn-sm" onClick={onAccept} title={t("ai.acceptTab")}>
+            {t("ai.acceptBtn")}
           </button>
-          <button className="btn btn-secondary btn-sm" onClick={onCompare} title="对比（Shift+C）">
-            ⇄ 对比
+          <button className="btn btn-secondary btn-sm" onClick={onCompare} title={t("ai.compare")}>
+            {t("ai.compareBtn")}
           </button>
-          <button className="btn btn-ghost btn-sm" onClick={onReject} title="拒绝（Esc）">
-            ✕ 拒绝
+          <button className="btn btn-ghost btn-sm" onClick={onReject} title={t("ai.rejectEsc")}>
+            {t("ai.rejectBtn")}
           </button>
         </div>
       )}
 
       {proposal.status === "error" && (
         <div className="ai-proposal-actions">
-          <button className="btn btn-primary btn-sm" onClick={onRetry}>↻ 重试</button>
-          <button className="btn btn-ghost btn-sm" onClick={onReject}>✕ 取消</button>
+          <button className="btn btn-primary btn-sm" onClick={onRetry}>{t("ai.retryBtn")}</button>
+          <button className="btn btn-ghost btn-sm" onClick={onReject}>{t("ai.cancelBtn")}</button>
         </div>
       )}
     </div>
@@ -251,6 +254,7 @@ interface DiffViewProps {
 }
 
 export function AiDiffView({ original, revised, onAccept, onReject, onClose }: DiffViewProps) {
+  const { t } = useI18n();
   const segs = useMemo(() => simpleDiff(original, revised), [original, revised]);
 
   useEffect(() => {
@@ -272,16 +276,16 @@ export function AiDiffView({ original, revised, onAccept, onReject, onClose }: D
     <div className="ai-diff-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="ai-diff-modal">
         <div className="ai-diff-header">
-          <span>⇄ 对比原文与 AI 版本</span>
-          <button className="icon-btn" onClick={onClose} aria-label="关闭">✕</button>
+          <span>{t("ai.compareLabel")}</span>
+          <button className="icon-btn" onClick={onClose} aria-label={t("common.close")}>✕</button>
         </div>
         <div className="ai-diff-body">
           <div className="ai-diff-col original">
-            <div className="ai-diff-col-label">原文</div>
-            <div>{original || "（空）"}</div>
+            <div className="ai-diff-col-label">{t("ai.diffOriginal")}</div>
+            <div>{original || t("common.empty")}</div>
           </div>
           <div className="ai-diff-col">
-            <div className="ai-diff-col-label">AI 版本</div>
+            <div className="ai-diff-col-label">{t("ai.diffAi")}</div>
             <div>
               {segs.map((s, i) => (
                 <span key={i} className={`ai-diff-seg ${s.type}`}>{s.text}</span>
@@ -290,8 +294,8 @@ export function AiDiffView({ original, revised, onAccept, onReject, onClose }: D
           </div>
         </div>
         <div className="ai-diff-footer">
-          <button className="btn btn-ghost btn-md" onClick={onReject}>✕ 拒绝（Esc）</button>
-          <button className="btn btn-primary btn-md" onClick={onAccept}>✓ 接受（Shift+Enter）</button>
+          <button className="btn btn-ghost btn-md" onClick={onReject}>{t("ai.rejectEsc")}</button>
+          <button className="btn btn-primary btn-md" onClick={onAccept}>{t("ai.acceptShiftEnter")}</button>
         </div>
       </div>
     </div>
@@ -307,6 +311,7 @@ export type AiPhase =
   | { mode: "diff"; original: string; revised: string };
 
 export function useAiController(aiConfig: AiConfig) {
+  const { t } = useI18n();
   const [phase, setPhase] = useState<AiPhase>({ mode: "idle" });
   const abortRef = useRef<AbortController | null>(null);
   const pendingRef = useRef<{ commandLabel: string; original: string; apply: (text: string) => void } | null>(null);
@@ -335,14 +340,14 @@ export function useAiController(aiConfig: AiConfig) {
     ) => {
       const cmd = AI_COMMANDS.find((c) => c.id === commandId);
       if (!cmd && !customPrompt) return;
-      const commandLabel = customPrompt ? "自定义指令" : cmd?.label ?? "AI";
+      const commandLabel = customPrompt ? t("ai.customCommand") : (cmd?.label ? t(cmd.label) : t("ai.commandLabel"));
       const original = cmd?.needsSelection ? context.selection : context.cursorContext;
       if (!original) {
         setPhase({ mode: "idle" });
         return;
       }
       const prompt = customPrompt
-        ? `${customPrompt}\n\n内容：\n${original}`
+        ? `${customPrompt}\n\n${t("ai.contentLabel")}:\n${original}`
         : cmd!.prompt(original);
 
       abortRef.current?.abort();
@@ -397,7 +402,7 @@ export function useAiController(aiConfig: AiConfig) {
               : p
           );
         } else {
-          const msg = e instanceof AiError ? e.message : "AI 调用失败，请检查 API 配置";
+          const msg = e instanceof AiError ? e.message : t("ai.aiFailed");
           setPhase((p) =>
             p.mode === "proposal"
               ? { ...p, proposal: { ...p.proposal, status: "error" as const, error: msg } }
@@ -470,7 +475,7 @@ export function useAiController(aiConfig: AiConfig) {
       setPhase({
         mode: "proposal",
         proposal: { commandLabel, status: "ready" as const, content: text.trim() },
-        original: original || "(AI 侧栏)",
+        original: original || t("ai.aiSidebarLabel"),
       });
     },
     []

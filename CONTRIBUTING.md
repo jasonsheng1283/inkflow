@@ -39,6 +39,16 @@ These modules are distributed as separate components. If you want to improve the
 
 All participants are expected to follow the [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). In short: be professional, be respectful, attack problems not people.
 
+## Adding a language
+
+The UI is internationalized with a lightweight built-in i18n layer (`src/i18n/`). To add a language:
+
+1. Copy `src/i18n/en.ts` to `src/i18n/<code>.ts` (e.g. `fr.ts`) and translate the values.
+2. Register it in `src/i18n/dict.ts` — add the code to the `Lang` type and to `LANGS`, then import and map your dictionary in `src/i18n/index.tsx`.
+3. Run `npx tsc --noEmit` and `npx vitest run` to confirm every key is covered (missing keys fall back to English at runtime, so tests won't break silently).
+
+That's it — one dictionary file, zero other changes.
+
 ## Development environment
 
 See the [README quick start](README.md#quick-start) section.

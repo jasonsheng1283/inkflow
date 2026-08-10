@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Keyboard, Sparkles } from "lucide-react";
 import { Settings } from "../lib/settings";
 import { aiFetch, isTauriRuntime } from "../lib/ai-http";
+import { useI18n, setLang, LANGS } from "../i18n";
 
 export function SettingsPanel({
   settings,
@@ -18,6 +19,7 @@ export function SettingsPanel({
   onOpenWelcome: () => void;
   onRecreateWelcome: () => void;
 }) {
+  const { t: tr } = useI18n();
   const [draft, setDraft] = useState<Settings>({ ...settings, ai: { ...settings.ai } });
 
   useEffect(() => {
@@ -36,11 +38,11 @@ export function SettingsPanel({
     const base = draft.ai.baseUrl.trim().replace(/\/$/, "");
     const key = draft.ai.apiKey.trim();
     if (!base) {
-      setTestResult({ ok: false, msg: "请先填写 API Base URL" });
+      setTestResult({ ok: false, msg: tr("settings.fillBaseUrl") });
       return;
     }
     if (!key) {
-      setTestResult({ ok: false, msg: "请先填写 API Key" });
+      setTestResult({ ok: false, msg: tr("settings.fillApiKey") });
       return;
     }
     setTesting(true);
@@ -64,27 +66,27 @@ export function SettingsPanel({
         try {
           const data = await res.json();
           const arr = Array.isArray(data?.data) ? data.data : null;
-          if (arr) modelCount = `（${arr.length} 个可用模型${draft.ai.model ? `，包含「${draft.ai.model}」${arr.some((m: { id?: string }) => m.id === draft.ai.model) ? "✓" : "✗ 未找到"}` : ""}）`;
+          if (arr) modelCount = tr("settings.modelsAvailable", { n: arr.length, m: draft.ai.model ?? "" });
         } catch { /* json 解析失败不影响 */ }
-        setTestResult({ ok: true, msg: `✓ 连接成功${modelCount}` });
+        setTestResult({ ok: true, msg: tr("settings.connOk") + modelCount });
       } else if (res.status === 401 || res.status === 403) {
-        setTestResult({ ok: false, msg: "✗ API Key 无效或已过期（401/403）" });
+        setTestResult({ ok: false, msg: tr("settings.apiKeyInvalid") });
       } else if (res.status === 404) {
-        setTestResult({ ok: false, msg: "✗ 端点不正确（404）——检查 Base URL 是否以 /v1 结尾，或换 /chat/completions 测试" });
+        setTestResult({ ok: false, msg: tr("settings.endpoint404") });
       } else {
-        setTestResult({ ok: false, msg: `✗ 服务返回 ${res.status}——检查 Base URL 是否正确` });
+        setTestResult({ ok: false, msg: tr("settings.connFailedStatus", { n: res.status }) });
       }
     } catch (e) {
       clearTimeout(timer);
       const reason = e instanceof DOMException && e.name === "AbortError"
-        ? "超时（12s）"
+        ? tr("settings.timeout")
         : e instanceof Error && e.name === "AbortError"
-          ? "超时（12s）"
-          : "网络错误或 CORS 受限";
+          ? tr("settings.timeout")
+          : tr("settings.networkError");
       const corsHint = !isTauriRuntime
-        ? "（Web 端直连受 CORS 限制，建议使用桌面版，或把 Base URL 指向支持跨域的代理）"
+        ? tr("settings.corsNote")
         : "";
-      setTestResult({ ok: false, msg: `✗ 无法连接：${reason}${corsHint}` });
+      setTestResult({ ok: false, msg: tr("settings.connFailed", { reason, hint: corsHint }) });
     } finally {
       setTesting(false);
     }
@@ -94,13 +96,13 @@ export function SettingsPanel({
     <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal modal-m">
         <div className="modal-header">
-          <h3>设置</h3>
+          <h3>{tr("settings.title")}</h3>
           <button className="icon-btn" onClick={onClose}>✕</button>
         </div>
         <div className="modal-body">
           <div className="settings-section">
-            <div className="settings-section-title">外观</div>
-            <label className="field-label">主题</label>
+            <div className="settings-section-title">{tr("settings.sectionAppearance")}</div>
+            <label className="field-label">{tr("settings.theme")}</label>
             <div style={{ display: "flex", gap: 8 }}>
               {(["light", "dark"] as const).map((t) => (
                 <button
@@ -108,11 +110,11 @@ export function SettingsPanel({
                   className={`btn btn-md ${draft.theme === t ? "btn-primary" : "btn-secondary"}`}
                   onClick={() => setDraft({ ...draft, theme: t })}
                 >
-                  {t === "light" ? "☀️ 浅色" : "🌙 暗色"}
+                  {t === "light" ? tr("settings.light") : tr("settings.dark")}
                 </button>
               ))}
             </div>
-            <label className="field-label" style={{ marginTop: 12 }}>正文字号</label>
+            <label className="field-label" style={{ marginTop: 12 }}>{tr("settings.fontSize")}</label>
             <div style={{ display: "flex", gap: 8 }}>
               {([14, 16, 18] as const).map((s) => (
                 <button
@@ -124,18 +126,35 @@ export function SettingsPanel({
                 </button>
               ))}
             </div>
+            <label className="field-label" style={{ marginTop: 12 }}>{tr("settings.language")}</label>
+            <div style={{ display: "flex", gap: 8 }}>
+              {LANGS.map((l) => (
+                <button
+                  key={l.code}
+                  className={`btn btn-md ${draft.language === l.code ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => {
+                    const next = { ...draft, language: l.code };
+                    setDraft(next);
+                    setLang(l.code);
+                    onSave(next);
+                  }}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="settings-section">
-            <div className="settings-section-title">AI 模型（OpenAI 兼容）</div>
-            <label className="field-label">API Base URL</label>
+            <div className="settings-section-title">{tr("settings.aiSectionTitle")}</div>
+            <label className="field-label">{tr("settings.baseUrl")}</label>
             <input
               className="input"
               value={draft.ai.baseUrl}
               onChange={(e) => setDraft({ ...draft, ai: { ...draft.ai, baseUrl: e.target.value } })}
               placeholder="https://api.openai.com/v1"
             />
-            <label className="field-label" style={{ marginTop: 10 }}>API Key</label>
+            <label className="field-label" style={{ marginTop: 10 }}>{tr("settings.apiKey")}</label>
             <input
               className="input"
               type="password"
@@ -143,12 +162,12 @@ export function SettingsPanel({
               onChange={(e) => setDraft({ ...draft, ai: { ...draft.ai, apiKey: e.target.value } })}
               placeholder="sk-..."
             />
-            <label className="field-label" style={{ marginTop: 10 }}>模型</label>
+            <label className="field-label" style={{ marginTop: 10 }}>{tr("settings.model")}</label>
             <input
               className="input"
               value={draft.ai.model}
               onChange={(e) => setDraft({ ...draft, ai: { ...draft.ai, model: e.target.value } })}
-              placeholder="deepseek-v4-flash"
+              placeholder="gpt-4o-mini"
             />
             <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
               <button
@@ -157,7 +176,7 @@ export function SettingsPanel({
                 disabled={testing}
                 onClick={() => void testConnection()}
               >
-                {testing ? "检测中…" : "测试连接"}
+                {testing ? tr("settings.testing") : tr("settings.testConn")}
               </button>
               {testResult && (
                 <span
@@ -172,13 +191,13 @@ export function SettingsPanel({
               )}
             </div>
             <div className="field-hint">
-              AI 请求由你的客户端直连模型服务，文档不上传任何第三方服务器。使用你自己的 API Key 即可免费使用 AI 功能。
+              {tr("settings.aiPrivacyNote")}
             </div>
           </div>
 
           <div className="settings-section">
-            <div className="settings-section-title">GitHub 发布（OAuth）</div>
-            <label className="field-label">OAuth App Client ID</label>
+            <div className="settings-section-title">{tr("settings.githubSectionTitle")}</div>
+            <label className="field-label">{tr("settings.clientId")}</label>
             <input
               className="input"
               value={draft.githubClientId ?? ""}
@@ -186,14 +205,12 @@ export function SettingsPanel({
               placeholder="Iv1.xxxxxxxx 或 OAuth App 的 Client ID"
             />
             <div className="field-hint">
-              在 GitHub → Settings → Developer settings → OAuth Apps 创建应用，勾选
-              <code> Enable Device Flow</code>。Client ID 为公开值；无需填写 Client Secret。
-              桌面端用「用 GitHub 登录」完成授权；也可设环境变量 <code>VITE_GITHUB_CLIENT_ID</code>。
+              {tr("settings.githubHint")}
             </div>
           </div>
 
           <div className="settings-section">
-            <div className="settings-section-title">快捷键</div>
+            <div className="settings-section-title">{tr("settings.sectionShortcuts")}</div>
             <button
               className="btn btn-secondary btn-md"
               onClick={() => {
@@ -201,29 +218,29 @@ export function SettingsPanel({
                 onOpenShortcuts();
               }}
             >
-              <Keyboard size={14} /> 查看全部快捷键（Ctrl+/）
+              <Keyboard size={14} /> {tr("settings.viewAllShortcuts")}
             </button>
           </div>
 
           <div className="settings-section">
-            <div className="settings-section-title">欢迎</div>
+            <div className="settings-section-title">{tr("settings.sectionWelcome")}</div>
             {settings.welcomeHidden ? (
               <button className="btn btn-secondary btn-md" onClick={onRecreateWelcome}>
-                <Sparkles size={14} /> 重新创建欢迎文档
+                <Sparkles size={14} /> {tr("settings.recreateWelcome")}
               </button>
             ) : (
               <button className="btn btn-secondary btn-md" onClick={onOpenWelcome}>
-                <Sparkles size={14} /> 打开欢迎文档
+                <Sparkles size={14} /> {tr("settings.openWelcome")}
               </button>
             )}
-            <div className="field-hint">欢迎文档为内置内容，可随时重新打开。</div>
+            <div className="field-hint">{tr("settings.welcomeHint")}</div>
           </div>
         </div>
 
 <div className="modal-footer">
-          <button className="btn btn-ghost btn-md" onClick={onClose}>取消</button>
+          <button className="btn btn-ghost btn-md" onClick={onClose}>{tr("common.cancel")}</button>
           <button className="btn btn-primary btn-md" onClick={() => onSave(draft)}>
-            保存设置
+            {tr("settings.saveBtn")}
           </button>
         </div>
       </div>

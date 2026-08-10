@@ -9,6 +9,7 @@ import type { Node as ProseNode } from "@milkdown/prose/model";
 import { Plugin, PluginKey, type EditorState, type Transaction } from "@milkdown/prose/state";
 import { Decoration, DecorationSet, type EditorView } from "@milkdown/prose/view";
 
+import { tt } from "../i18n";
 const KEY = new PluginKey<DragPluginState>("inkflow-block-drag");
 
 export type SiblingBound = { index: number; pos: number; size: number };
@@ -23,18 +24,18 @@ type DragPluginState = {
 } | null;
 
 const TYPE_LABEL: Record<string, string> = {
-  paragraph: "段落",
-  heading: "标题",
-  blockquote: "引用",
-  bullet_list: "无序列表",
-  ordered_list: "有序列表",
-  list_item: "列表项",
-  code_block: "代码块",
-  fence: "代码块",
-  table: "表格",
-  hr: "分隔线",
-  horizontal_rule: "分隔线",
-  image: "图片",
+  paragraph: "blockTypes.paragraph",
+  heading: "blockTypes.heading",
+  blockquote: "blockTypes.quote",
+  bullet_list: "blockTypes.unorderedList",
+  ordered_list: "blockTypes.orderedList",
+  list_item: "blockTypes.listItem",
+  code_block: "blockTypes.codeBlock",
+  fence: "blockTypes.codeBlock",
+  table: "blockTypes.table",
+  hr: "blockTypes.divider",
+  horizontal_rule: "blockTypes.divider",
+  image: "blockTypes.image",
 };
 
 const LIST_TYPES = new Set(["bullet_list", "ordered_list"]);
@@ -42,7 +43,7 @@ const LIST_TYPES = new Set(["bullet_list", "ordered_list"]);
 export function blockTypeLabel(node: ProseNode): string {
   if (node.type.name === "heading") {
     const level = Number(node.attrs.level ?? 1);
-    return `标题 ${level}`;
+    return `${tt("blockTypes.heading")} ${level}`;
   }
   return TYPE_LABEL[node.type.name] ?? "块";
 }

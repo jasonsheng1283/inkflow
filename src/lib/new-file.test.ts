@@ -15,6 +15,6 @@ describe("normalizeNewFileName", () => {
   });
 
   it("falls back when empty", () => {
-    expect(normalizeNewFileName("   ")).toBe("未命名文档.md");
+    expect(normalizeNewFileName("   ")).toBe("Untitled document.md");
   });
 });

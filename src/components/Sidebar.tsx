@@ -12,6 +12,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { FsBackend } from "../lib/fs";
 import { DocEntry } from "../lib/manifest";
 import { relativeTime } from "../lib/settings";
+import { useI18n } from "../i18n";
 import {
   Search, FilePlus2, FolderOpen, FileText, Trash2, Pencil, Sparkles, MoreHorizontal, ChevronUp,
 } from "lucide-react";
@@ -51,6 +52,7 @@ export function Sidebar({
   onDeleteFile,
   onFileRenamed,
 }: SidebarProps) {
+  const { t } = useI18n();
   const [confirmDelete, setConfirmDelete] = useState<{ path: string; name: string } | null>(null);
   const [confirmWelcome, setConfirmWelcome] = useState(false);
   const [query, setQuery] = useState("");
@@ -166,8 +168,8 @@ export function Sidebar({
             <span className="recent-time">{relativeTime(d.mtime)}</span>
             <button
               className="recent-remove"
-              title="更多操作（打开/重命名/删除）"
-              aria-label="更多操作"
+              title={t("sidebar.moreOpsDesc")}
+              aria-label={t("sidebar.moreOps")}
               onClick={(e) => {
                 e.stopPropagation();
                 const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -190,7 +192,7 @@ export function Sidebar({
           <input
             className="input"
             style={{ paddingLeft: 32 }}
-            placeholder="搜索文档…"
+            placeholder={t("sidebar.searchPlaceholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -200,13 +202,13 @@ export function Sidebar({
       <div className="sidebar-body">
         {/* 欢迎使用：虚拟条目，始终可见（空态也显示）；可删除可从设置找回（产品决策：普通文件身份） */}
         {!welcomeHidden && (
-          <div className="tree-node welcome-node" title="打开欢迎文档" onClick={onOpenWelcome}>
+          <div className="tree-node welcome-node" title={t("sidebar.openWelcome")} onClick={onOpenWelcome}>
             <Sparkles size={13} />
-            <span className="tree-label">欢迎使用</span>
+            <span className="tree-label">{t("sidebar.welcomeGroup")}</span>
             <button
               className="recent-remove"
-              title="删除欢迎条目（设置中可重新创建）"
-              aria-label="删除欢迎条目"
+              title={t("sidebar.deleteWelcomeDesc")}
+              aria-label={t("sidebar.deleteWelcome")}
               onClick={(e) => {
                 e.stopPropagation();
                 setConfirmWelcome(true);
@@ -220,13 +222,13 @@ export function Sidebar({
           <div className="empty-state">
             <div className="empty-state-hint">
               {query
-                ? "未找到匹配文档。"
-                : "文档列表是空的。新建一份文档，或把已有的 Markdown 文件加进来。"}
+                ? t("sidebar.noMatch")
+                : t("sidebar.emptyDocs")}
             </div>
             {!query && (
               <div className="empty-state-actions">
                 <button className="btn btn-secondary btn-sm" onClick={onCreateFile}>
-                  <FilePlus2 size={13} /> 新建文档
+                  <FilePlus2 size={13} /> {t("sidebar.newDoc")}
                 </button>
                 <OpenMergedButton
                   isDesktop={fs.isDesktop}
@@ -237,7 +239,7 @@ export function Sidebar({
             )}
           </div>
         ) : (
-          <div role="list" aria-label="文档列表">
+          <div role="list" aria-label={t("sidebar.docList")}>
             {filteredDocs.map((d) => renderRow(d))}
           </div>
         )}
@@ -253,16 +255,16 @@ export function Sidebar({
               setCtxMenu(null);
             }}
           >
-            <FileText size={13} /> 打开
+            <FileText size={13} /> {t("sidebar.openAction")}
           </button>
           <button
             className="ctx-item"
             onClick={() => startEditRename(ctxMenu.path, ctxMenu.name)}
           >
-            <Pencil size={13} /> 重命名
+            <Pencil size={13} /> {t("sidebar.renameAction")}
           </button>
           <button className="ctx-item danger" onClick={() => handleDelete(ctxMenu.path, ctxMenu.name)}>
-            <Trash2 size={13} /> 移出列表
+            <Trash2 size={13} /> {t("sidebar.removeAction")}
           </button>
         </div>
       )}
@@ -270,10 +272,10 @@ export function Sidebar({
       {/* 欢迎条目删除确认（虚拟，仅从列表隐藏） */}
       <ConfirmDialog
         open={confirmWelcome}
-        title="删除欢迎文档"
-        message={<>确定删除「欢迎使用」吗？它仅从文件列表移除（不影响任何文件），可在设置中随时重新创建。</>}
-        confirmText="删除"
-        cancelText="取消"
+        title={t("sidebar.deleteDoc")}
+        message={<>{t("sidebar.confirmDeleteWelcome")}</>}
+        confirmText={t("common.delete")}
+        cancelText={t("common.cancel")}
         danger
         onConfirm={() => {
           onHideWelcome();
@@ -285,16 +287,16 @@ export function Sidebar({
       {/* 删除确认：仅移出列表，磁盘文件保留（第五轮评审） */}
       <ConfirmDialog
         open={!!confirmDelete}
-        title="移出列表"
+        title={t("sidebar.removeFromList")}
         message={
           <>
-            确定将 <strong>「{confirmDelete?.name}」</strong> 从列表移除吗？
+            {t("sidebar.confirmRemoveFromList", { name: confirmDelete?.name ?? "" })}
             <br />
-            磁盘文件保留（{confirmDelete?.path}），可随时通过「打开」重新添加。
+            {t("sidebar.confirmRemoveDetail", { path: confirmDelete?.path ?? "" })}
           </>
         }
-        confirmText="仅移出列表"
-        cancelText="取消"
+        confirmText={t("sidebar.removeFromListDesc")}
+        cancelText={t("common.cancel")}
         onConfirm={() => void doDelete()}
         onCancel={() => setConfirmDelete(null)}
       />
@@ -302,7 +304,7 @@ export function Sidebar({
       <div className="sidebar-footer">
         <div className="sidebar-footer-actions">
           <button className="btn btn-secondary btn-sm" style={{ flex: 1 }} onClick={onCreateFile}>
-            <FilePlus2 size={14} /> 新建
+            <FilePlus2 size={14} /> {t("sidebar.newDoc")}
           </button>
           <div style={{ flex: 1, minWidth: 0 }}>
             <OpenMergedButton
@@ -327,6 +329,7 @@ function OpenMergedButton({
   onOpenFile: () => void;
   onImportFolder: () => void;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
 
@@ -346,9 +349,9 @@ function OpenMergedButton({
         className="btn btn-secondary btn-sm"
         style={{ width: "100%" }}
         onClick={onOpenFile}
-        title="打开 Markdown 文件"
+        title={t("sidebar.openFile")}
       >
-        <FileText size={14} /> 打开
+        <FileText size={14} /> {t("sidebar.openAction")}
       </button>
     );
   }
@@ -361,9 +364,9 @@ function OpenMergedButton({
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-haspopup="menu"
-        title="打开文件或导入文件夹"
+        title={t("sidebar.importFolder")}
       >
-        <FolderOpen size={14} /> 打开
+        <FolderOpen size={14} /> {t("sidebar.openAction")}
         <ChevronUp size={12} className={open ? undefined : "sidebar-open-chevron-down"} />
       </button>
       {open && (
@@ -377,7 +380,7 @@ function OpenMergedButton({
               onOpenFile();
             }}
           >
-            <FileText size={13} /> 打开文件…
+            <FileText size={13} /> {t("sidebar.openFileAction")}
           </button>
           <button
             type="button"
@@ -388,7 +391,7 @@ function OpenMergedButton({
               onImportFolder();
             }}
           >
-            <FolderOpen size={13} /> 导入文件夹…
+            <FolderOpen size={13} /> {t("sidebar.importFolderAction")}
           </button>
         </div>
       )}

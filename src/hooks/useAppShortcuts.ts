@@ -2,6 +2,7 @@ import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } 
 import type { EditorHandle } from "../components/Editor";
 import type { FsBackend, OpenDocument } from "../lib/fs";
 import { saveSettings, type Settings } from "../lib/settings";
+import { useI18n } from "../i18n";
 
 type AiShortcuts = {
   phase: { mode: string };
@@ -39,6 +40,7 @@ export type AppShortcutsOpts = {
 };
 
 export function useAppShortcuts(opts: AppShortcutsOpts) {
+  const { t } = useI18n();
   const {
     ai,
     openAiMenu,
@@ -113,9 +115,9 @@ export function useAppShortcuts(opts: AppShortcutsOpts) {
         void (async () => {
           try {
             const ok = await fs.exportFile(name, md);
-            if (ok) toast("ok", fs.isDesktop ? "已导出到所选位置 ✓" : "已导出 Markdown 文件 ✓");
+            if (ok) toast("ok", fs.isDesktop ? t("toast.exportedTo") : t("toast.exported"));
           } catch {
-            toast("err", "导出失败");
+            toast("err", t("toast.exportFailed"));
           }
         })();
         return;

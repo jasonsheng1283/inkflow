@@ -27,7 +27,8 @@ import { ToastHost } from "./components/ToastHost";
 import { NewFileDialog } from "./components/NewFileDialog";
 import { migrateDocSessions, pruneOrphanSessions } from "./lib/ai-sessions";
 import { loadManifest, renameManifest, DocEntry } from "./lib/manifest";
-import { WELCOME_MD } from "./lib/welcome";
+import { getWelcomeDoc } from "./lib/welcome";
+import { useI18n, setLang } from "./i18n";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useDocumentActions } from "./hooks/useDocumentActions";
 import { useFileDrop } from "./hooks/useFileDrop";
@@ -45,6 +46,11 @@ import {
 export default function App() {
   const fsRef = useRef<FsBackend>(getFs());
   const fs = fsRef.current;
+
+  // 初始化 UI 语言（settings.language，默认 en；切换即时生效）
+  useEffect(() => {
+    setLang(settings.language);
+  }, []);
 
   const [settings, setSettings] = useState<Settings>(() => {
     const s = loadSettings();
@@ -83,10 +89,10 @@ export default function App() {
   const [doc, setDoc] = useState<OpenDocument>({
     path: "/drafts/untitled.md",
     name: "untitled.md",
-    content: WELCOME_MD,
+    content: getWelcomeDoc(settings.language),
     isDraft: true,
   });
-  const [markdown, setMarkdown] = useState(WELCOME_MD);
+  const [markdown, setMarkdown] = useState(getWelcomeDoc(settings.language));
   // 三态视图（第五轮 产品决策）：source（源码，主）| split（源码+预览并排）| preview（所见即所得+块控点）
   const [viewMode, setViewMode] = useState<"source" | "split" | "preview">("source");
   const [renaming, setRenaming] = useState(false);
@@ -123,12 +129,12 @@ export default function App() {
       // AI 会话跟随新路径（产品决策：重命名不能让会话断链）
       migrateDocSessions(doc.path, newPath);
       setSidebarKey((k) => k + 1);
-      toast("ok", `已重命名为${newName}`);
+      toast("ok", t("toast.renamed", { name: newName }));
     } else {
-      toast("err", "重命名失败：无法写入文件系统");
+      toast("err", t("toast.renameFailed"));
     }
   }, [renameValue, doc, fs, markdown]);
-  const [sourceContent, setSourceContent] = useState(WELCOME_MD);
+  const [sourceContent, setSourceContent] = useState(getWelcomeDoc(settings.language));
   const [saved, setSaved] = useState(true);
 
 const setView = useCallback((mode: "source" | "split" | "preview") => {
@@ -164,6 +170,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
   const [headings, setHeadings] = useState<{ text: string; level: number }[]>([]);
   const [hasSelection, setHasSelection] = useState(false);
   const [selectedText, setSelectedText] = useState("");
+  const { t } = useI18n();
   const [showSettings, setShowSettings] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [aiSidebarOpen, setAiSidebarOpen] = useState(false);
@@ -247,10 +254,10 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
     setSaveFlash(ok ? "ok" : "err");
     setTimeout(() => setSaveFlash(null), 1600);
     if (!opts?.silent) {
-      if (ok) toast("ok", "已保存");
-      else toast("err", "保存失败 · 点击重试", "retry");
+      if (ok) toast("ok", t("toast.saved"));
+      else toast("err", t("toast.saveFailedRetry"), "retry");
     } else if (!ok) {
-      toast("err", "自动保存失败 · 点击重试", "retry");
+      toast("err", t("toast.autoSaveFailed"), "retry");
     }
     return ok;
   }, [fs, markdown, sourceContent, toast]);
@@ -446,7 +453,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
   }, [markdown, sourceContent, viewMode]);
 
   /* ================= 渲染 ================= */
-  const docTitle = doc.name.replace(/\.md$/, "") || "未命名";
+  const docTitle = doc.name.replace(/\.md$/, "") || t("common.untitled");
 
 
   
@@ -456,8 +463,8 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
         <div className="file-drop-overlay" aria-live="polite">
           <div className="file-drop-card">
             <FileText size={28} strokeWidth={1.5} />
-            <div className="file-drop-title">松开以打开 Markdown</div>
-            <div className="file-drop-sub">支持 .md / .markdown / .txt</div>
+            <div className="file-drop-title">{t("editor.dropTitle")}</div>
+            <div className="file-drop-sub">{t("editor.dropSub")}</div>
           </div>
         </div>
       )}
@@ -474,7 +481,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                   return next;
                 })
               }
-              title="侧边栏 (Ctrl+Shift+B)"
+              title={t("toolbar.sidebar")}
             >
               <PanelLeft size={16} />
             </button>
@@ -487,11 +494,11 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                   return next;
                 })
               }
-              title="大纲 (Ctrl+Shift+O)"
+              title={t("toolbar.outline")}
             >
               <ListTree size={16} />
             </button>
-            <span className="topbar-title" title="点击重命名">
+            <span className="topbar-title" title={t("sidebar.rename")}>
               <FileText size={14} />
               {renaming ? (
                 <input
@@ -511,32 +518,32 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                   {docTitle}
                 </span>
               )}
-              {!saved && <span className="dirty-dot" title="未保存" />}
+              {!saved && <span className="dirty-dot" title={t("common.unsaved")} />}
             </span>
           </div>
           <div className="topbar-right">
             {/* 三态视图切换：源码 | 分屏 | 预览（显性切换组件） */}
-            <div className="view-switch" role="group" aria-label="视图切换">
+            <div className="view-switch" role="group" aria-label={t("toolbar.viewSwitch")}>
               <button
                 className={`view-switch-btn ${viewMode === "source" ? "active" : ""}`}
                 onClick={() => setView("source")}
-                title="源码（Markdown 源码，Ctrl+' 切换）"
+                title={t("toolbar.source")}
               >
-                源码
+                {t("toolbar.source")}
               </button>
               <button
                 className={`view-switch-btn ${viewMode === "split" ? "active" : ""}`}
                 onClick={() => setView("split")}
-                title="分屏（左右对照）"
+                title={t("toolbar.split")}
               >
-                分屏
+                {t("toolbar.split")}
               </button>
               <button
                 className={`view-switch-btn ${viewMode === "preview" ? "active" : ""}`}
                 onClick={() => setView("preview")}
-                title="预览（所见即所得）"
+                title={t("toolbar.preview")}
               >
-                预览
+                {t("toolbar.preview")}
               </button>
             </div>
             <span className="topbar-divider" />
@@ -548,24 +555,24 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                 const name = `${docTitle}.md`;
                 try {
                   const ok = await fs.exportFile(name, md);
-                  if (ok) toast("ok", fs.isDesktop ? "已导出到所选位置 ✓" : "已导出 Markdown 文件 ✓");
+                  if (ok) toast("ok", fs.isDesktop ? t("toast.exportedTo") : t("toast.exported"));
                 } catch {
-                  toast("err", "导出失败");
+                  toast("err", t("toast.exportFailed"));
                 }
               }}
-              title="导出到本地（可选保存位置）"
+              title={t("toolbar.exportTo")}
             >
               <Download size={16} />
             </button>
                         <span className="topbar-divider" />
             {/* 创作区 */}
-            <button className="icon-btn" onClick={openAiMenu} title="AI 魔法笔：生成/改写/润色 (Ctrl+K)">
+            <button className="icon-btn" onClick={openAiMenu} title={t("toolbar.aiPen")}>
               ✨
             </button>
             <button
               className={`icon-btn ${aiSidebarOpen ? "active" : ""}`}
               onClick={toggleAiSidebar}
-              title="AI 对话 (Ctrl+Shift+K)"
+              title={t("toolbar.aiChat")}
             >
               <BotMessageSquare size={16} />
             </button>
@@ -580,14 +587,14 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                   return next;
                 })
               }
-              title="切换主题"
+              title={t("toolbar.theme")}
             >
               {settings.theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
             </button>
             <button
               className="icon-btn"
               onClick={() => { closeOverlays(); setShowSettings(true); }}
-              title="设置"
+              title={t("common.settings")}
             >
               <SettingsIcon size={16} />
             </button>
@@ -643,9 +650,9 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
             {/* 划词操作条：选中文字时出现在编辑区底部*/}
             {hasSelection && ai.phase.mode === "idle" && (
               <div className="selection-hint">
-                <span>已选中 {selectedText.length} 字</span>
+                <span>{t("editor.selectedChars", { n: selectedText.length })}</span>
                 <button className="btn btn-primary btn-sm" onClick={openAiMenu}>
-                  ✨ Ctrl+K 魔法笔
+                  {t("ai.penShortLabel")}
                 </button>
               </div>
             )}
@@ -684,7 +691,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
               onClose={() => setAiSidebarOpen(false)}
               onInsert={(text) => {
                 // 插入到光标处 →以提案块形式进入编辑器（规格书§3.2：禁止直接写正文）
-                ai.showProposal(text, selectedText || markdown, "AI 对话插入", {
+                ai.showProposal(text, selectedText || markdown, t("ai.insertLabel"), {
                   insertAtCursor: (t) => editorRef.current?.insertAtCursor(t),
                 });
                 setAiSidebarOpen(false);
@@ -695,7 +702,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                 editorRef.current?.setMarkdown(text);
                 savedRef.current = false;
                 setSaved(false);
-                toast("ok", "已写回全文（未保存）");
+                toast("ok", t("toast.writeBackFull"));
               }}
             />
           )}
@@ -707,24 +714,24 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
             {settings.showWordCount && (
               <span className="status-item">
                 <span className="status-dot accent" />
-                {wordCount} 字
+                {t("editor.wordCountLabel", { n: wordCount })}
               </span>
             )}
             {saveFlash && (
               <span className={`status-item ${saveFlash === "ok" ? "" : ""}`}>
                 <span className={`status-dot ${saveFlash === "ok" ? "success" : "error"}`} />
-                {saveFlash === "ok" ? "已保存" : "保存失败"}
+                {saveFlash === "ok" ? t("common.saved") : t("toast.saveFailed")}
               </span>
             )}
           </div>
           <div className="status-right">
-            <span className="status-item">{fs.isDesktop ? "桌面端" : "Web 端"}</span>
+            <span className="status-item">{fs.isDesktop ? t("statusbar.desktop") : t("statusbar.web")}</span>
             {fs.isDesktop ? (
               <span className="status-item">
-                {saved ? "✓ 已保存" : "• 未保存"}
+                {saved ? t("statusbar.saved") : t("statusbar.unsaved")}
               </span>
             ) : (
-              <span className="status-item">更改已保存在本地（仅当前浏览器）</span>
+              <span className="status-item">{t("statusbar.localOnly")}</span>
             )}
           </div>
         </div>
@@ -787,7 +794,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
             setSettings(next);
             saveSettings(next);
             setShowSettings(false);
-            toast("ok", "设置已保存");
+            toast("ok", t("settings.saved"));
           }}
           onClose={() => setShowSettings(false)}
         />
@@ -798,7 +805,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
         toasts={toasts}
         onClose={closeToast}
         onRetry={() => void save()}
-        onOpenAck={() => toast("info", "发布文件已下载到本地")}
+        onOpenAck={() => toast("info", t("toast.publishDownloaded"))}
       />
     </div>
   );

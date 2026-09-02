@@ -73,13 +73,24 @@ export function useDocumentActions(opts: UseDocumentActionsOpts) {
     async (path: string) => {
       try {
         const name = path.split(/[\\/]/).pop() ?? "untitled.md";
+        // 虚拟草稿（/drafts/ 前缀，如 welcome.md）：磁盘上无此文件，走内存模板打开（2026-08-31 修：切语言后点 welcome 报 Failed to read file）
+        if (path.startsWith("/drafts/")) {
+          const d: OpenDocument = {
+            path,
+            name,
+            content: path.endsWith("welcome.md") ? getWelcomeDoc(lang) : "",
+            isDraft: true,
+          };
+          await openDoc(d);
+          return;
+        }
         const content = await fs.readFile(path);
         await openDoc({ path, name, content });
       } catch {
         toast("err", t("toast.readFailed"));
       }
     },
-    [fs, openDoc, toast]
+    [fs, openDoc, toast, lang]
   );
 
   /** 拖放/批量打开：全部写入文档集，第一个成为当前编辑 */

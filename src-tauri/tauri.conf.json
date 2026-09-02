@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Inkflow",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "identifier": "com.inkflow.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -10,11 +10,12 @@
     "frontendDist": "../dist"
   },
   "app": {
+    "withGlobalTauri": true,
     "windows": [
       {
         "title": "Inkflow",
-        "width": 1200,
-        "height": 800,
+        "width": 1280,
+        "height": 840,
         "minWidth": 720,
         "minHeight": 480,
         "resizable": true,
@@ -34,6 +35,40 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "windows": {
+      "certificateThumbprint": "E27CFFD1F0EF3B8B653C351678D5338BC12FE676",
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "http://timestamp.digicert.com"
+    },
+    "macOS": {
+      "minimumSystemVersion": "12.0",
+      "dmg": {
+        "appPosition": {
+          "x": 180,
+          "y": 170
+        },
+        "applicationFolderPosition": {
+          "x": 480,
+          "y": 170
+        },
+        "windowSize": {
+          "width": 660,
+          "height": 400
+        }
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "md",
+          "markdown"
+        ],
+        "mimeType": "text/markdown",
+        "name": "Markdown Document",
+        "description": "Markdown 文档",
+        "role": "Editor"
+      }
     ]
   }
 }

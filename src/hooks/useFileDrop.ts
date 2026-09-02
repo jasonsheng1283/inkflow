@@ -9,7 +9,7 @@ import {
   classifyDropPaths,
   fileNameFromPath,
 } from "../lib/file-drop";
-import { ensurePathAccess, type FsBackend, type OpenDocument } from "../lib/fs";
+import { ensurePathAccessWithDialog, type FsBackend, type OpenDocument } from "../lib/fs";
 import { useI18n } from "../i18n";
 
 export type DropToast = (kind: "ok" | "err" | "info", msg: string) => void;
@@ -46,7 +46,11 @@ export function useFileDrop({ fs, toast, openMany }: Opts) {
       const docs: OpenDocument[] = [];
       for (const path of markdown) {
         try {
-          await ensurePathAccess(path);
+          const granted = await ensurePathAccessWithDialog(path);
+          if (!granted) {
+            toast("err", t("toast.readFailedFile", { name: fileNameFromPath(path) }));
+            continue;
+          }
           const content = await fs.readFile(path);
           docs.push({ path, name: fileNameFromPath(path), content });
         } catch {

@@ -1,7 +1,7 @@
 // ============================================================
 // Inkflow 侧边栏 — 文档集列表（第五轮 产品决策重构）
-// 列表 = manifest 文档集（用户显式添加/新建的文档，不扫目录），按操作时间排序
-//  - 单 tab（无「最近」——最近打开语义由列表 mtime 排序承接）
+// 列表 = manifest 文档集（用户显式添加/新建的文档，不扫目录）
+//  - 主列表按数组原序稳定（点文件不重排）；顶部独立「最近」分组（openedAt 倒序，最多 5 个）
 //  - 文件列表顶部固定「欢迎使用」条目（虚拟文档）
 //  - hover 行尾 ⋯ 菜单（打开/重命名/删除）；右键同菜单
 //  - 删除 = 仅移出列表（磁盘文件保留），走通用 ConfirmDialog
@@ -17,10 +17,12 @@ import {
   Search, FilePlus2, FolderOpen, FileText, Trash2, Pencil, Sparkles, MoreHorizontal, ChevronUp,
 } from "lucide-react";
 
+const RECENT_LIMIT = 5;
+
 interface SidebarProps {
   fs: FsBackend;
   currentPath: string | null;
-  /** manifest 文档集（按 mtime 排序，最近操作在前） */
+  /** manifest 文档集（主列表按加入顺序；最近打开由 openedAt 在侧栏分组） */
   docs: DocEntry[];
   onOpenPath: (path: string) => void;
   onCreateFile: () => void;
@@ -97,6 +99,22 @@ export function Sidebar({
     const kw = query.trim().toLowerCase();
     return docs.filter((d) => d.name.toLowerCase().includes(kw) || d.path.toLowerCase().includes(kw));
   }, [docs, query]);
+
+  const searching = query.trim().length > 0;
+  const { recentDocs, mainDocs } = useMemo(() => {
+    if (searching) {
+      return { recentDocs: [] as DocEntry[], mainDocs: filteredDocs };
+    }
+    const recent = docs
+      .filter((d) => typeof d.openedAt === "number")
+      .sort((a, b) => (b.openedAt ?? 0) - (a.openedAt ?? 0))
+      .slice(0, RECENT_LIMIT);
+    const recentPaths = new Set(recent.map((d) => d.path));
+    return {
+      recentDocs: recent,
+      mainDocs: docs.filter((d) => !recentPaths.has(d.path)),
+    };
+  }, [docs, filteredDocs, searching]);
 
   /* ---------------- 列表内重命名 ---------------- */
   const startEditRename = useCallback((path: string, name: string) => {
@@ -240,7 +258,19 @@ export function Sidebar({
           </div>
         ) : (
           <div role="list" aria-label={t("sidebar.docList")}>
-            {filteredDocs.map((d) => renderRow(d))}
+            {searching ? (
+              filteredDocs.map((d) => renderRow(d))
+            ) : (
+              <>
+                {recentDocs.length > 0 && (
+                  <div className="recent-section">
+                    <div className="sidebar-section-title">最近</div>
+                    {recentDocs.map((d) => renderRow(d))}
+                  </div>
+                )}
+                {mainDocs.map((d) => renderRow(d))}
+              </>
+            )}
           </div>
         )}
       </div>

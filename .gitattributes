@@ -1,0 +1,13 @@
+# 统一 LF 行尾（Mac 迁移遗留 CRLF→LF 归一）
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.mp4 binary
+*.webm binary

@@ -7,10 +7,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getFs, FsBackend, OpenDocument, ensurePathAccess } from "./lib/fs";
 import {
   loadSettings,
-  loadSettingsAsync,
+  persistApiKey,
   saveSettings,
   Settings,
 } from "./lib/settings";
+import { applyFontSettings } from "./lib/fonts";
 import { InkflowEditor, EditorHandle } from "./components/Editor";
 import { Sidebar } from "./components/Sidebar";
 import { Outline } from "./components/Outline";
@@ -32,6 +33,7 @@ import { useI18n, setLang } from "./i18n";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useDocumentActions } from "./hooks/useDocumentActions";
 import { useFileDrop } from "./hooks/useFileDrop";
+import { useOpenUrl } from "./hooks/useOpenUrl";
 import {
   PanelLeft,
   ListTree,
@@ -47,29 +49,18 @@ export default function App() {
   const fsRef = useRef<FsBackend>(getFs());
   const fs = fsRef.current;
 
-  // 初始化 UI 语言（settings.language，默认 en；切换即时生效）
-  useEffect(() => {
-    setLang(settings.language);
-  }, []);
-
   const [settings, setSettings] = useState<Settings>(() => {
     const s = loadSettings();
+    // 首启检测后的语言/字体在第一帧生效（避免英文闪一下；只读公开设置）
+    setLang(s.language);
+    applyFontSettings(s.bodyFont, s.codeFont, document.documentElement.style);
     // 响应式：<1024px 时侧边栏默认收起（产品决策，2026-08-08）
     if (typeof window !== "undefined" && window.innerWidth < 1024 && s.sidebarVisible) {
       return { ...s, sidebarVisible: false };
     }
     return s;
   });
-  // 异步补齐 API Key（桌面端应用数据目录 / Web sessionStorage）
-  useEffect(() => {
-    void loadSettingsAsync().then((full) => {
-      setSettings((prev) => ({
-        ...prev,
-        ai: { ...prev.ai, apiKey: full.ai.apiKey || prev.ai.apiKey },
-      }));
-    });
-  }, []);
-  // 文档集（manifest）：用户显式添加/新建的文档，按操作时间排序（第五轮评审）
+  // 文档集（manifest）：用户显式添加/新建的文档；主列表按加入顺序稳定，最近打开由 openedAt 独立分组
   const [docs, setDocs] = useState<DocEntry[]>(() => loadManifest());
   // 启动时回收孤儿 AI 会话（文档已不在清单里的 path）
   useEffect(() => {
@@ -226,7 +217,9 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", settings.theme);
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
-  }, [settings.theme, settings.fontSize]);
+    applyFontSettings(settings.bodyFont, settings.codeFont, document.documentElement.style);
+    setLang(settings.language);
+  }, [settings.theme, settings.fontSize, settings.bodyFont, settings.codeFont, settings.language]);
 
   /* ---------------- Toast ---------------- */
   const toast = useCallback((kind: "ok" | "err" | "info", msg: string, action?: string) => {
@@ -300,6 +293,13 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
   });
 
   const { dragging: fileDragging } = useFileDrop({
+    fs,
+    toast,
+    openMany,
+  });
+
+  // 文件关联打开（双击 .md / 打开方式 → Inkflow）
+  useOpenUrl({
     fs,
     toast,
     openMany,
@@ -790,9 +790,10 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
           onOpenShortcuts={() => setShowShortcuts(true)}
           onOpenWelcome={handleOpenWelcome}
           onRecreateWelcome={handleRecreateWelcome}
-          onSave={(next) => {
+          onSave={(next, opts) => {
             setSettings(next);
             saveSettings(next);
+            if (opts?.persistSecret) void persistApiKey(next.ai.apiKey ?? "");
             setShowSettings(false);
             toast("ok", t("settings.saved"));
           }}

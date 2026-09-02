@@ -66,6 +66,33 @@ export async function ensurePathAccess(path: string): Promise<void> {
   await registerAllowedPath(path);
 }
 
+/**
+ * 桌面端：拖拽路径的授权检查（产品需求）
+ * 已授权 → 返回 true；未授权 → 弹「打开文件夹」对话框让用户手动授权该目录，取消则 false。
+ */
+export async function ensurePathAccessWithDialog(path: string): Promise<boolean> {
+  if (!hasTauri()) return true;
+  if (!path || path.startsWith("/")) return true;
+  const { invoke } = await import("@tauri-apps/api/core");
+  try {
+    await invoke("request_path_access", { path });
+    return true; // 已授权
+  } catch {
+    // 未授权 → 弹对话框选目录（授权目录本身，而非文件）
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    const dir = await open({ directory: true, multiple: false, title: "授权访问该文件的目录" });
+    if (!dir || Array.isArray(dir)) return false;
+    await registerAllowedPath(dir);
+    // 登记后再查一次（确保覆盖）
+    try {
+      await invoke("request_path_access", { path });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
 class TauriFs implements FsBackend {
   isDesktop = true;
 
@@ -153,7 +180,7 @@ class TauriFs implements FsBackend {
   async homeDir(): Promise<string | null> {
     try {
       const home = (await tauriInvoke("get_home_dir")) as string | null;
-      if (home) await registerAllowedPath(home);
+      // 不再自动登记 $HOME（产品决策：默认 Documents + 用户明确选的目录）
       return home;
     } catch {
       return null;

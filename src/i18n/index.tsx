@@ -43,6 +43,12 @@ export interface I18nCtx {
   t: (path: string, params?: Record<string, string | number>) => string;
 }
 
+/** 平台修饰键：macOS 显示 ⌘，其他平台显示 Ctrl（快捷键文案用 {mod} 占位） */
+export function platformMod(): string {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+  return /Mac|iPhone|iPad/.test(ua) ? "⌘" : "Ctrl";
+}
+
 function makeT(lang: Lang): I18nCtx["t"] {
   return (path: string, params?: Record<string, string | number>): string => {
     const lookup = (dict: Dict): string | null => {
@@ -56,8 +62,9 @@ function makeT(lang: Lang): I18nCtx["t"] {
     let v = lookup(dicts[lang]);
     if (v == null) v = lookup(dicts.en);
     if (v == null) return path;
-    if (!params) return v;
-    return v.replace(/\{(\w+)\}/g, (_, k) => (k in params ? String(params[k]) : `{${k}}`));
+    // 自动注入 {mod}（平台修饰键），调用方可覆盖
+    const merged: Record<string, string | number> = { mod: platformMod(), ...(params ?? {}) };
+    return v.replace(/\{(\w+)\}/g, (_, k) => (k in merged ? String(merged[k]) : `{${k}}`));
   };
 }
 

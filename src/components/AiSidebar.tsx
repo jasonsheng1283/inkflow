@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { streamChat, buildSystemPrompt, AiConfig } from "../lib/ai";
 import { isTauriRuntime } from "../lib/ai-http";
+import { ensureApiKey } from "../lib/settings";
 import {
   AiSession,
   ChatMessage,
@@ -200,9 +201,10 @@ export function AiSidebar({
         ...history,
         { role: "user" as const, content: withContext },
       ];
+      const apiKey = await ensureApiKey(aiConfig.apiKey);
       const full = await streamChat({
         baseUrl: aiConfig.baseUrl,
-        apiKey: aiConfig.apiKey,
+        apiKey,
         model: aiConfig.model,
         messages: apiMessages,
         onDelta: (delta) => {

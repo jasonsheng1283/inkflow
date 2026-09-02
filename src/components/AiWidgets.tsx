@@ -13,6 +13,7 @@ import {
   simpleDiff,
   streamChat,
 } from "../lib/ai";
+import { ensureApiKey } from "../lib/settings";
 
 /* ---------------- AI 指令菜单 ---------------- */
 
@@ -53,11 +54,11 @@ export function AiCommandMenu({
     const kw = filter.trim().toLowerCase();
     const list = AI_COMMANDS.filter((c) => {
       if (c.needsSelection && !hasSelection) return false;
-      if (kw && !c.label.toLowerCase().includes(kw)) return false;
+      if (kw && !t(c.label).toLowerCase().includes(kw)) return false;
       return true;
     });
     return list;
-  }, [filter, hasSelection]);
+  }, [filter, hasSelection, t]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -93,7 +94,7 @@ export function AiCommandMenu({
     if (e.key === "Enter") {
       e.preventDefault();
       e.stopPropagation();
-      if (filter.trim() && !visibleCommands.some((c) => c.label === filter.trim())) {
+      if (filter.trim() && !visibleCommands.some((c) => t(c.label) === filter.trim())) {
         // 自定义指令
         onExecute("custom", filter.trim());
         return;
@@ -139,7 +140,7 @@ export function AiCommandMenu({
                   }}
                 >
                   <span className="icon">{c.icon}</span>
-                  <span className="label">{c.label}</span>
+                  <span className="label">{t(c.label)}</span>
                   {c.shortcut && <span className="kbd">{c.shortcut}</span>}
                 </div>
               ))}
@@ -372,9 +373,10 @@ export function useAiController(aiConfig: AiConfig) {
       pendingRef.current = { commandLabel, original, apply };
 
       try {
+        const apiKey = await ensureApiKey(aiConfig.apiKey);
         const full = await streamChat({
           baseUrl: aiConfig.baseUrl,
-          apiKey: aiConfig.apiKey,
+          apiKey,
           model: aiConfig.model,
           messages: [
             { role: "system", content: buildSystemPrompt() },

@@ -26,6 +26,16 @@ import { mathPlugin } from "../lib/math-plugin";
 import { mermaidPlugin } from "../lib/mermaid-plugin";
 import { getBlockSourceApprox, markVisibilityPlugin } from "../lib/mark-visibility-plugin";
 import { blockDragPlugin } from "../lib/block-drag-plugin";
+import { headingTableKeymapPlugin } from "../lib/heading-table-keymap";
+import { writeClipboardData, writeRichClipboard } from "../lib/clipboard-html";
+import {
+  buildBlockLines,
+  buildRenderLineMap,
+  findBlockIndex,
+  isProgScrollEcho,
+  pickLeftSyncTarget,
+  pickRightSyncStartLine,
+} from "../lib/block-lines";
 import "./editor-milkdown.css";
 import { useI18n } from "../i18n";
 
@@ -46,6 +56,8 @@ export interface EditorHandle {
   /** Ctrl+\：预览当前块近似 Markdown 源码；再次调用关闭 */
   toggleBlockPeek: () => void;
   clearBlockPeek: () => void;
+  /** 复制富文本：选区写剪贴板（text/html + text/plain）；无选区/源码模式不操作 */
+  copyRichText: () => Promise<boolean>;
 }
 
 interface Props {
@@ -61,46 +73,11 @@ interface Props {
 }
 
 /** 分屏同步滚动：把 markdown 源码按行解析为块列表（B 简化版，产品决策 2026-08-09）
- * 块 = 标题/段落/列表/引用/代码块（块级不做行级）；返回每个块的起始行号，用于源码↔渲染锚点对齐 */
-function buildBlockLines(md: string): { startLine: number; type: string }[] {
-  const lines = md.split("\n");
-  const blocks: { startLine: number; type: string }[] = [];
-  let i = 0;
-  let inCode = false;
-  while (i < lines.length) {
-    const t = lines[i].trim();
-    if (t.startsWith("```") || t.startsWith("~~~")) {
-      if (!inCode) blocks.push({ startLine: i, type: "code" });
-      inCode = !inCode;
-      i++;
-      continue;
-    }
-    if (inCode) {
-      i++;
-      continue;
-    }
-    if (t === "") {
-      i++;
-      continue;
-    }
-    let type = "para";
-    if (/^#{1,6}\s/.test(t)) type = "heading";
-    else if (/^>\s?/.test(t)) type = "quote";
-    else if (/^[-*+]\s/.test(t) || /^\d+[.)]\s/.test(t)) type = "list";
-    else if (t.startsWith("|")) type = "table";
-    blocks.push({ startLine: i, type });
-    // 跳过块内容：连续非空行直到空行/新标题/代码围栏（简化块级）
-    i++;
-    while (i < lines.length) {
-      const nl = lines[i].trim();
-      if (nl === "") break;
-      if (/^#{1,6}\s/.test(nl)) break;
-      if (/^```|^~~~/.test(nl)) break;
-      i++;
-    }
-  }
-  return blocks;
-}
+ * 块 = 标题/段落/列表/引用/代码块（块级不做行级）；返回每个块的起始行号，用于源码↔渲染锚点对齐
+ * 表格块（type:table）额外记录 tableRows：可对齐的源码行号（表头 + 单行数据行，不含分隔线与折行）
+ * 实现见 src/lib/block-lines.ts（v3 表格行级锚点，2026-08-29） */
+export { buildBlockLines } from "../lib/block-lines";
+export type { BlockLine } from "../lib/block-lines";
 
 export function InkflowEditor({
   initialMarkdown,
@@ -166,6 +143,12 @@ export function InkflowEditor({
         // 粘贴纯文本时按 Markdown 解析插入（修复：粘贴 md 源码被当纯文本塞进光标处、
         // 内容堆在顶部的体验问题——2026-08-08 用户反馈）
         ctx.set(editorViewOptionsCtx, {
+          // 复制富文本（流水线第一单）：主路径是 handleDOMEvents.copy 全接管 +
+          // ClipboardItem 双格式（text/html + text/plain），见下方 copy 处理。
+          // 不覆盖 clipboardSerializer：ProseMirror 默认 DOMSerializer 按 schema
+          // 序列化（不读 NodeView DOM，mermaid 工具栏不会带出），execCommand 回退时
+          // 原生路径输出同样干净的 HTML。
+          // 纯文本兜底：ProseMirror 默认 text serializer 即可（块级换行 \n\n，无 Markdown 符号）
           clipboardTextParser: (text, _context, _plain, view) => {
             try {
               const parser = ctx.get(parserCtx);
@@ -211,11 +194,27 @@ export function InkflowEditor({
             view.focus();
             return true;
           },
+          // 复制富文本（流水线第一单）：编辑器内 Ctrl+C / 右键复制 → 剪贴板同时带
+          // text/html（富文本）+ text/plain（纯文本）。源码 textarea 聚焦时不接管，
+          // 保持复制 Markdown 源码（验收：源码视图复制仍复制源码）。
+          // 空选区不接管（让 ProseMirror 默认行为处理，避免覆盖无选区复制）。
+          handleDOMEvents: {
+            copy: (view, event) => {
+              if (view.state.selection.empty) return false;
+              const active = document.activeElement;
+              if (active && active.classList && active.classList.contains("editor-source")) {
+                return false;
+              }
+              // 同步写 text/html + text/plain（兼容 WKWebView，无异步回退递归）
+              return writeClipboardData(event, view.state);
+            },
+          },
         });
       })
       .use(nord as unknown as MilkdownPlugin)
       .use(commonmark)
       .use(gfm)
+      .use(headingTableKeymapPlugin)
       .use(mathPlugin)
       .use(mermaidPlugin)
       .use(markVisibilityPlugin)
@@ -315,6 +314,21 @@ export function InkflowEditor({
             view.state.tr.setSelection(TextSelection.create(view.state.doc, targetPos)).scrollIntoView()
           );
           view.focus();
+          // 手动滚动真实滚动容器（修复 2026-08-31：Milkdown 容器自身不滚动，
+          // scrollIntoView 只滚 overflow 祖先，实际滚动的是外层 .editor-scroll）
+          requestAnimationFrame(() => {
+            const pm = mountRef.current?.querySelector(".ProseMirror");
+            if (!pm) return;
+            // 找目标标题 DOM：从选区位置对应的 DOM 节点向上找 heading
+            const sel = window.getSelection();
+            const el = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).startContainer.parentElement : null;
+            const heading = el?.closest("h1,h2,h3,h4,h5,h6");
+            if (!heading) return;
+            const scroll = mountRef.current?.closest(".editor-scroll");
+            if (!scroll) return;
+            const top = heading.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+            scroll.scrollTop = Math.max(0, top - 16);
+          });
         },
         // 富文本快捷键：WYSIWYG 走 Milkdown 命令；源码 textarea 聚焦时包标记
         // （2026-08-08 用户反馈：编辑模式富文本快捷键要响应并同步到源码模式）
@@ -349,6 +363,17 @@ export function InkflowEditor({
           });
         },
         clearBlockPeek: () => setBlockPeekRef.current(null),
+        // 复制富文本（流水线第一单）：供工具栏/外部按钮调用。
+        // 源码 textarea 聚焦时返回 false（保持复制源码路径，不覆盖）。
+        copyRichText: async () => {
+          const active = document.activeElement;
+          if (active && active.classList && active.classList.contains("editor-source")) {
+            return false;
+          }
+          const view = editor.action((ctx) => ctx.get(editorViewCtx));
+          if (!view || view.state.selection.empty) return false;
+          return writeRichClipboard(view);
+        },
       };
         handleRef.current = handle;
         onReady(handle);
@@ -425,6 +450,15 @@ export function InkflowEditor({
       return isNaN(n) || n < 0 ? 0 : n;
     };
     let blockLines = buildBlockLines(sourceContent);
+    // 渲染块行号映射（v3 修复索引错位）：渲染块 → 源码起始行
+    let renderLineMap: (number | null)[] = [];
+    const rebuildRenderLineMap = () => {
+      const blocks = getRightBlocks();
+      renderLineMap = buildRenderLineMap(
+        blocks.map((el) => ({ el, tag: el.tagName })),
+        sourceContent.split("\n")
+      );
+    };
 
     // 渲染侧块元素：ProseMirror 直接块级子元素（p/h1-6/ul/ol/blockquote/pre/table…）
     const getRightBlocks = (): HTMLElement[] => {
@@ -434,6 +468,7 @@ export function InkflowEditor({
         (el) => el instanceof HTMLElement && el.tagName !== "STYLE" && el.tagName !== "SCRIPT"
       ) as HTMLElement[];
     };
+    rebuildRenderLineMap();
 
     // 内容内偏移：rect 差（绕开 offsetParent 与 padding 的布局假设）
     const contentTop = (el: HTMLElement) =>
@@ -465,15 +500,24 @@ export function InkflowEditor({
     // 左（源码）→ 右（渲染）：可视顶行 → 块 → 右侧滚到该块顶部（减去 padding 对齐两侧内容）
     const syncLeftToRight = (scrollTop: number) => {
       const line = Math.floor(scrollTop / readLineH());
-      let idx = 0;
-      for (let i = 0; i < blockLines.length; i++) {
-        if (blockLines[i].startLine <= line) idx = i;
-        else break;
+      // 源码行 → 渲染块：用行号映射（renderLineMap）替代索引对齐
+      // 找到「行号 ≤ line 的最后一个渲染块」
+      let renderIdx = -1;
+      for (let i = 0; i < renderLineMap.length; i++) {
+        const rl = renderLineMap[i];
+        if (rl !== null && rl <= line) renderIdx = i;
+        else if (rl !== null && rl > line) break;
       }
+      if (renderIdx < 0) return;
       const blocks = getRightBlocks();
-      const el = blocks[Math.min(idx, blocks.length - 1)];
+      const el = blocks[renderIdx];
       if (!el) return;
-      const target = Math.max(0, contentTop(el) - readPad());
+      // 找该渲染块对应的源码块（用于表格 tr 级对齐）
+      const bl = blockLines[findBlockIndex(blockLines, line)];
+      if (!bl) return;
+      // 表格块：tr 级对齐（pickLeftSyncTarget 返回第 N 个 tr 或块本身）
+      const targetEl = pickLeftSyncTarget(el, bl, line);
+      const target = Math.max(0, contentTop(targetEl) - readPad());
       markProg("right", target);
       right.scrollTop = target;
     };
@@ -482,24 +526,30 @@ export function InkflowEditor({
     const syncRightToLeft = (scrollTop: number) => {
       const blocks = getRightBlocks();
       const topOffset = scrollTop - readPad() + 16;
+      // 找顶部可见的渲染块（按行号映射回源码行）
       let idx = 0;
       for (let i = 0; i < blocks.length; i++) {
         if (contentTop(blocks[i]) <= topOffset) idx = i;
         else break;
       }
-      const bl = blockLines[Math.min(idx, blockLines.length - 1)];
+      const renderLine = renderLineMap[idx];
+      if (renderLine === null || renderLine === undefined) return;
+      const bl = blockLines[findBlockIndex(blockLines, renderLine)];
       if (!bl) return;
-      const target = Math.max(0, bl.startLine * readLineH());
+      // 表格块：tr 级对齐（pickRightSyncStartLine 返回 tr 对应的源码行）
+      const blockEl = blocks[idx];
+      const startLine = blockEl ? pickRightSyncStartLine(blockEl, bl, topOffset, contentTop) : renderLine;
+      const target = Math.max(0, startLine * readLineH());
       markProg("left", target);
       ta.scrollTop = target;
     };
 
     const onLeftScroll = () => {
-      if (lastProg && lastProg.side === "left" && Math.abs(ta.scrollTop - lastProg.value) < 1) return;
+      if (isProgScrollEcho(lastProg, "left", ta.scrollTop)) return;
       scheduleSync("left", ta.scrollTop);
     };
     const onRightScroll = () => {
-      if (lastProg && lastProg.side === "right" && Math.abs(right.scrollTop - lastProg.value) < 1) return;
+      if (isProgScrollEcho(lastProg, "right", right.scrollTop)) return;
       scheduleSync("right", right.scrollTop);
     };
 
@@ -525,7 +575,7 @@ export function InkflowEditor({
         <div className="editor-milkdown" ref={mountRef} />
         {viewMode !== "source" && isEmpty && (
           <div className="empty-editor-hint" aria-hidden="true">
-            在这里直接输入 Markdown…
+            {t("editor.placeholder")}
           </div>
         )}
       </div>

@@ -45,7 +45,7 @@ export function blockTypeLabel(node: ProseNode): string {
     const level = Number(node.attrs.level ?? 1);
     return `${tt("blockTypes.heading")} ${level}`;
   }
-  return TYPE_LABEL[node.type.name] ?? "块";
+  return tt(TYPE_LABEL[node.type.name] ?? "blockTypes.paragraph");
 }
 
 /** 容器子节点边界；containerPos=null 表示 doc */

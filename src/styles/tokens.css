@@ -43,7 +43,9 @@
   --bg-elevated: var(--bg-card);
 
   /* ---- 字体 ---- */
-  --font-serif: "Source Serif 4", "Roboto Serif", "霞鹜文楷", "Noto Serif CJK SC", "Source Han Serif SC", "Microsoft YaHei", serif;
+  /* 正文默认系统字体（2026-09-02 产品决策·0.9.2 收尾：文本编辑器默认值=系统字体底线，
+     Mac=苹方 PingFang SC。原衬线 Source Serif 4 栈保留在 fonts.ts 可选字体里） */
+  --font-serif: -apple-system, "PingFang SC", "SF Pro Text", "Helvetica Neue", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-ui: "Inter", "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
 

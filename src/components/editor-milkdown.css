@@ -21,43 +21,68 @@
   color: var(--text-primary);
 }
 
-/* ---- 标题层级 ---- */
+/* ---- 标题层级 ----
+   编辑态/预览态同一套。区分度靠字重 + 间距 + 颜色微差，不靠装饰色条。
+   h1 发丝底线当「文首」分隔；h3 仍是正文级标题（primary/600）；
+   h4 起降为 secondary/500，一眼能和 h3 分开。 */
 .editor-milkdown h1 {
   font-size: 28px;
-  line-height: 1.4;
+  line-height: 1.35;
   font-weight: 700;
-  margin: var(--space-4) 0 var(--space-3);
+  letter-spacing: -0.02em;
+  margin: var(--space-5) 0 var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
   color: var(--text-primary);
 }
 
 .editor-milkdown h2 {
   font-size: 22px;
-  line-height: 1.5;
-  font-weight: 700;
-  margin: var(--space-4) 0 var(--space-2);
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: var(--space-5) 0 var(--space-2);
   color: var(--text-primary);
 }
 
 .editor-milkdown h3 {
   font-size: 18px;
-  line-height: 1.6;
+  line-height: 1.5;
   font-weight: 600;
   margin: var(--space-4) 0 var(--space-2);
   color: var(--text-primary);
 }
 
-.editor-milkdown h4,
-.editor-milkdown h5,
-.editor-milkdown h6 {
+.editor-milkdown h4 {
   font-size: 16px;
-  font-weight: 600;
+  line-height: 1.6;
+  font-weight: 500;
   margin: var(--space-3) 0 var(--space-2);
-  color: var(--text-primary);
+  color: var(--text-secondary);
+}
+
+.editor-milkdown h5 {
+  font-size: 15px;
+  line-height: 1.65;
+  font-weight: 500;
+  margin: var(--space-3) 0 var(--space-2);
+  color: var(--text-secondary);
+}
+
+.editor-milkdown h6 {
+  font-size: 14px;
+  line-height: 1.7;
+  font-weight: 500;
+  margin: var(--space-3) 0 var(--space-2);
+  color: var(--text-secondary);
 }
 
 .editor-milkdown h1:first-child,
 .editor-milkdown h2:first-child,
-.editor-milkdown h3:first-child {
+.editor-milkdown h3:first-child,
+.editor-milkdown h4:first-child,
+.editor-milkdown h5:first-child,
+.editor-milkdown h6:first-child {
   margin-top: 0;
 }
 
@@ -405,6 +430,33 @@
   pointer-events: none;
   opacity: 0.8;
   box-sizing: border-box;
+}
+/* 预览模式：placeholder 与光标输入起点对齐（左对齐 + 匹配内容起始位置）。
+   注意：pane 顶部已在 .editor-scroll 的 padding-top(var(--space-5)) 之后，
+   不能再给 hint 加垂直 padding，否则文字被推到光标下一行（真机复现）。 */
+.editor-zone.view-preview .editor-milkdown-pane .empty-editor-hint {
+  text-align: left;
+  left: calc(var(--space-4) + 8px);
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  transform: none;
+  right: auto;
+}
+/* 分屏模式：placeholder 与光标同左对齐（2026-09-02 真机反馈 1——产品决策·0.9.2 收尾。
+   分屏左栏为 milkdown 编辑区，placeholder 原居中与行首光标水平错位；
+   与 view-preview 同规则左对齐（分屏左栏已有 .editor-milkdown padding-top: var(--space-5)，
+   hint 只对齐不加垂直位移）。 */
+.editor-zone.view-split .editor-milkdown-pane .empty-editor-hint {
+  text-align: left;
+  left: calc(var(--space-4) + 8px);
+  right: auto;
+  width: auto;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-5) 0 0;
+  transform: none;
 }
 /* 与 ProseMirror 空段占位二选一：有外层 hint 时不再叠一层 */
 .editor-milkdown-wrap:has(.empty-editor-hint) .ProseMirror p.is-empty::before {

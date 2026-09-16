@@ -36,6 +36,7 @@ export interface Dict {
     newDoc: string;
     outline: string;
     sidebar: string;
+    file: string;
     exportTo: string;
     publish: string;
     theme: string;
@@ -74,13 +75,29 @@ export interface Dict {
     importFolderAction: string;
     openFileEllipsis: string;
     importFolderEllipsis: string;
+    recentFolders: string;
+    noRecentFolders: string;
+    removeRecentFolder: string;
     welcomeDocName: string;
+    undoImportAction: string;
+    undoImportTitle: string;
+    noUndoImport: string;
+    confirmUndoImport: string;
+    undoImportConfirm: string;
+    removeDirDesc: string;
+    removeDirTitle: string;
+    confirmRemoveDir: string;
+    removeDirConfirm: string;
   };
   settings: {
     title: string;
     theme: string;
     light: string;
     dark: string;
+    system: string;
+    accent: string;
+    accentDefault: string;
+    accentTerra: string;
     language: string;
     fontSize: string;
     bodyFont: string;
@@ -92,6 +109,9 @@ export interface Dict {
     fontSourceHan: string;
     fontGeorgia: string;
     fontCascadia: string;
+    fontPreview: string;
+    fontPreviewBody: string;
+    fontPreviewCode: string;
     editorWidth: string;
     sidebarVisible: string;
     outlineVisible: string;
@@ -141,6 +161,13 @@ export interface Dict {
     chatTestError: string;
     connFailedStatus: string;
     connFailed: string;
+  };
+  welcome: {
+    guideTitle: string;
+    guideTagline: string;
+    guidePoints: string;
+    guideStart: string;
+    guideFootnote: string;
   };
   shortcuts: {
     panelTitle: string;
@@ -211,6 +238,7 @@ export interface Dict {
     writeBackFull: string;
     confirmReplace: string;
     copyFull: string;
+    saveAsMd: string;
     inputPlaceholder: string;
     generateHint: string;
     acceptTab: string;
@@ -307,11 +335,15 @@ export interface Dict {
     openFailedMsg: string;
     unknownError: string;
     addedDocs: string;
+    wikiTargetNotFound: string;
     selectLocation: string;
     ignoredFiles: string;
     openedOne: string;
     openedMany: string;
     readFailedFile: string;
+    undoImportDone: string;
+    dirRemoved: string;
+    importConfirmMany: string;
   };
   editor: {
     placeholder: string;
@@ -331,6 +363,8 @@ export interface Dict {
     saved: string;
     unsaved: string;
     localOnly: string;
+    saving: string;
+    autoSavedAt: string;
   };
   mermaid: {
     loading: string;
@@ -365,6 +399,7 @@ export interface Dict {
     minAgo: string;
     hourAgo: string;
     dayAgo: string;
+    noTime: string;
   };
 }
 

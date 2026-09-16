@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Keyboard, Sparkles } from "lucide-react";
+import { Keyboard, Sparkles, Sun, Moon, SunMoon, Palette, Flame } from "lucide-react";
 import { loadSettingsAsync, Settings } from "../lib/settings";
 import {
   BODY_FONT_IDS,
   CODE_FONT_IDS,
+  applyFontSettings,
   type BodyFont,
   type CodeFont,
 } from "../lib/fonts";
@@ -70,17 +71,18 @@ export function friendlyError(text: string, tr?: (k: string, vars?: Record<strin
 export function SettingsPanel({
   settings,
   onSave,
+  onApplyFonts,
   onClose,
   onOpenShortcuts,
-  onOpenWelcome,
-  onRecreateWelcome,
+  onReviewGuide,
 }: {
   settings: Settings;
   onSave: (s: Settings, opts?: { persistSecret?: boolean }) => void;
+  /** 字体选中即持久化（不关面板、不走保存按钮），与「改了就存」一致 */
+  onApplyFonts: (bodyFont: BodyFont, codeFont: CodeFont) => void;
   onClose: () => void;
   onOpenShortcuts: () => void;
-  onOpenWelcome: () => void;
-  onRecreateWelcome: () => void;
+  onReviewGuide: () => void;
 }) {
   const { t: tr } = useI18n();
   const [draft, setDraft] = useState<Settings>({ ...settings, ai: { ...settings.ai } });
@@ -113,7 +115,7 @@ export function SettingsPanel({
     };
   }, []);
 
-  // 模型可用性检测：GET {baseUrl}/models 验证 key/端点 + POST /chat/completions 真实聊天测试（2026-08-31 产品决策：防假阳性）
+  // 模型可用性检测：GET {baseUrl}/models 验证 key/端点 + POST /chat/completions 真实聊天测试（2026-08-31 产品决策 决策：防假阳性）
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -215,6 +217,12 @@ export function SettingsPanel({
     }
   };
 
+  const commitFonts = (bodyFont: BodyFont, codeFont: CodeFont) => {
+    setDraft((d) => ({ ...d, bodyFont, codeFont }));
+    applyFontSettings(bodyFont, codeFont);
+    onApplyFonts(bodyFont, codeFont);
+  };
+
   return (
     <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="modal modal-m">
@@ -232,14 +240,41 @@ export function SettingsPanel({
           <div className="settings-section">
             <div className="settings-section-title">{tr("settings.sectionAppearance")}</div>
             <label className="field-label">{tr("settings.theme")}</label>
-            <div style={{ display: "flex", gap: 8 }}>
-              {(["light", "dark"] as const).map((t) => (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {(
+                [
+                  { v: "light", icon: <Sun size={14} />, label: tr("settings.light") },
+                  { v: "dark", icon: <Moon size={14} />, label: tr("settings.dark") },
+                  { v: "system", icon: <SunMoon size={14} />, label: tr("settings.system") },
+                ] as const
+              ).map((t) => (
                 <button
-                  key={t}
-                  className={`btn btn-md ${draft.theme === t ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => setDraft({ ...draft, theme: t })}
+                  key={t.v}
+                  className={`btn btn-md ${draft.theme === t.v ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => setDraft({ ...draft, theme: t.v })}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
                 >
-                  {t === "light" ? tr("settings.light") : tr("settings.dark")}
+                  {t.icon}
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <label className="field-label" style={{ marginTop: 12 }}>{tr("settings.accent")}</label>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {(
+                [
+                  { v: "default", icon: <Palette size={14} />, label: tr("settings.accentDefault") },
+                  { v: "terra", icon: <Flame size={14} />, label: tr("settings.accentTerra") },
+                ] as const
+              ).map((t) => (
+                <button
+                  key={t.v}
+                  className={`btn btn-md ${draft.accent === t.v ? "btn-primary" : "btn-secondary"}`}
+                  onClick={() => setDraft({ ...draft, accent: t.v })}
+                  style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+                >
+                  {t.icon}
+                  {t.label}
                 </button>
               ))}
             </div>
@@ -261,7 +296,7 @@ export function SettingsPanel({
                 <button
                   key={id}
                   className={`btn btn-md ${draft.bodyFont === id ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => setDraft({ ...draft, bodyFont: id })}
+                  onClick={() => commitFonts(id, draft.codeFont)}
                 >
                   {tr(BODY_FONT_I18N[id])}
                 </button>
@@ -273,11 +308,16 @@ export function SettingsPanel({
                 <button
                   key={id}
                   className={`btn btn-md ${draft.codeFont === id ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => setDraft({ ...draft, codeFont: id })}
+                  onClick={() => commitFonts(draft.bodyFont, id)}
                 >
                   {tr(CODE_FONT_I18N[id])}
                 </button>
               ))}
+            </div>
+            <div className="settings-font-preview">
+              <div className="field-label">{tr("settings.fontPreview")}</div>
+              <p className="settings-font-preview-body">{tr("settings.fontPreviewBody")}</p>
+              <p className="settings-font-preview-code">{tr("settings.fontPreviewCode")}</p>
             </div>
             <label className="field-label" style={{ marginTop: 12 }}>{tr("settings.language")}</label>
             <div style={{ display: "flex", gap: 8 }}>
@@ -337,7 +377,7 @@ export function SettingsPanel({
                     display: "block",
                     fontSize: 12.5,
                     lineHeight: 1.5,
-                    color: testResult.ok ? "var(--accent)" : "#c0392b",
+                    color: testResult.ok ? "var(--accent)" : "var(--danger)",
                     whiteSpace: "pre-wrap",
                     wordBreak: "break-word",
                     overflowWrap: "break-word",
@@ -381,15 +421,9 @@ export function SettingsPanel({
 
           <div className="settings-section">
             <div className="settings-section-title">{tr("settings.sectionWelcome")}</div>
-            {settings.welcomeHidden ? (
-              <button className="btn btn-secondary btn-md" onClick={onRecreateWelcome}>
-                <Sparkles size={14} /> {tr("settings.recreateWelcome")}
-              </button>
-            ) : (
-              <button className="btn btn-secondary btn-md" onClick={onOpenWelcome}>
-                <Sparkles size={14} /> {tr("settings.openWelcome")}
-              </button>
-            )}
+            <button className="btn btn-secondary btn-md" onClick={onReviewGuide}>
+              <Sparkles size={14} /> {tr("settings.recreateWelcome")}
+            </button>
             <div className="field-hint">{tr("settings.welcomeHint")}</div>
           </div>
         </div>
@@ -415,7 +449,7 @@ export function SettingsPanel({
   );
 }
 
-/** 桌面端「已授权路径」管理：列表展示 + 移除（产品需求） */
+/** 桌面端「已授权路径」管理：列表展示 + 移除（产品需求2 要求） */
 function DesktopPathManager() {
   const [paths, setPaths] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);

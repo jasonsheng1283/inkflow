@@ -2,7 +2,7 @@
 // 用法：组件内 const { t, lang, setLang } = useI18n(); t("common.cancel")
 // 语言为全局状态（useSyncExternalStore）：App 启动时 setLang(settings.language)，
 // 设置面板切换时 setLang(code) 即时生效。
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import en from "./en";
 import zhCN from "./zh-CN";
 import ja from "./ja";
@@ -75,7 +75,9 @@ export function tt(path: string, params?: Record<string, string | number>): stri
 
 export function useI18n(): I18nCtx {
   const lang = useAppLang();
-  return { lang, setLang, t: makeT(lang) };
+  // fb10-2 修复：t/setLang 必须引用稳定（依赖 t 的 useCallback/effect 不能每次 render 重建，
+  // 否则 useOpenUrl 等 effect 反复重挂 → 冷启动文件打开竞态丢路径）
+  return useMemo(() => ({ lang, setLang, t: makeT(lang) }), [lang]);
 }
 
 export { LANGS };

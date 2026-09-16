@@ -25,6 +25,15 @@ export function ToastHost({
     <div className="toast-wrap">
       {toasts.map((t) => (
         <div key={t.id} className={`toast toast-${t.kind}`}>
+          {/* 2026-09-04 E 品牌标点：ok（保存成功等）toast 前置墨滴——「墨已落」语义 */}
+          {t.kind === "ok" && (
+            <img
+              src="/brand/inkflow-drop.png"
+              alt=""
+              className="toast-drop"
+              draggable={false}
+            />
+          )}
           <span className="toast-msg">{t.msg}</span>
           {t.action === "retry" && onRetry && (
             <button className="toast-action" onClick={onRetry}>

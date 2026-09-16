@@ -18,6 +18,8 @@ pub struct FileEntry {
     pub name: String,
     pub path: String,
     pub is_dir: bool,
+    /// 文件修改时间（毫秒时间戳）；目录/读取失败时为 0（前端留空显示 —）
+    pub mtime: u64,
 }
 
 /// 已授权根目录（canonicalize 后、去 Windows 长路径前缀）
@@ -529,10 +531,23 @@ async fn list_dir(path: String, policy: State<'_, PathPolicy>) -> Result<Vec<Fil
             let p = entry.path();
             let name = entry.file_name().to_string_lossy().to_string();
             let is_dir = p.is_dir();
+            // 文件修改时间（毫秒）；目录或 metadata 失败给 0，前端显示「—」
+            let mtime = if is_dir {
+                0
+            } else {
+                entry
+                    .metadata()
+                    .and_then(|m| m.modified())
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0)
+            };
             out.push(FileEntry {
                 name,
                 path: p.to_string_lossy().to_string(),
                 is_dir,
+                mtime,
             });
         }
         Ok(out)
@@ -607,18 +622,21 @@ fn chrono_lite_now() -> String {
     format!("{}", now.as_secs())
 }
 
-/// 构建 macOS 原生菜单栏骨架（产品决策：程序/文件/编辑/窗口，不加格式/视图/插入）
+/// 构建 macOS 原生菜单栏骨架（产品决策 拍板：程序/文件/编辑/窗口，不加格式/视图/插入）
 /// 文案跟随系统语言（中文系统显示中文，其他显示英文）
 fn build_menu(app: &tauri::App) -> tauri::Result<Menu<tauri::Wry>> {
     let sys_lang = std::env::var("LANG").unwrap_or_default();
     let zh = sys_lang.starts_with("zh");
     let (s_about, s_settings, s_ai_key, s_quit, s_file, s_new, s_open, s_save, s_edit,
-         s_undo, s_redo, s_cut, s_copy, s_paste, s_select_all, s_window, s_min, s_zoom, s_front) = if zh {
+         s_undo, s_redo, s_cut, s_copy, s_paste, s_select_all, s_window, s_min, s_zoom, s_front,
+         s_undo_import) = if zh {
         ("关于 Inkflow", "设置…", "AI 密钥…", "退出 Inkflow", "文件", "新建", "打开…", "保存",
-         "编辑", "撤销", "重做", "剪切", "复制", "粘贴", "全选", "窗口", "最小化", "缩放", "前置全部窗口")
+         "编辑", "撤销", "重做", "剪切", "复制", "粘贴", "全选", "窗口", "最小化", "缩放", "前置全部窗口",
+         "撤销上次导入…")
     } else {
         ("About Inkflow", "Settings…", "AI Key…", "Quit Inkflow", "File", "New", "Open…", "Save",
-         "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Window", "Minimize", "Zoom", "Bring All to Front")
+         "Edit", "Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Window", "Minimize", "Zoom", "Bring All to Front",
+         "Undo Last Import…")
     };
     let about = MenuItem::with_id(app, "about", s_about, true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", s_settings, true, None::<&str>)?;
@@ -628,6 +646,9 @@ fn build_menu(app: &tauri::App) -> tauri::Result<Menu<tauri::Wry>> {
     let new_file = MenuItem::with_id(app, "new_file", s_new, true, Some("CmdOrCtrl+N"))?;
     let open_file = MenuItem::with_id(app, "open_file", s_open, true, Some("CmdOrCtrl+O"))?;
     let save_file = MenuItem::with_id(app, "save_file", s_save, true, Some("CmdOrCtrl+S"))?;
+    // fb8-3：撤销上次导入 → File 菜单尾部（无快捷键，避免与 Cmd+Shift+Z 重做冲突）
+    let undo_import = MenuItem::with_id(app, "undo_import", s_undo_import, true, None::<&str>)?;
+    let file_sep = PredefinedMenuItem::separator(app)?;
 
     let undo = PredefinedMenuItem::undo(app, Some(s_undo))?;
     let redo = PredefinedMenuItem::redo(app, Some(s_redo))?;
@@ -650,7 +671,7 @@ fn build_menu(app: &tauri::App) -> tauri::Result<Menu<tauri::Wry>> {
         app,
         s_file,
         true,
-        &[&new_file, &open_file, &save_file],
+        &[&new_file, &open_file, &save_file, &file_sep, &undo_import],
     )?;
     let edit_menu = Submenu::with_items(
         app,
@@ -735,15 +756,17 @@ fn extract_md_paths(args: &[String]) -> Vec<String> {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            // 单实例：第二个实例带文件参数 → 转发给已运行实例
+            // 单实例：第二个实例带文件参数 → 路径入暂存 + 发空信号唤醒前端拉取（fb10 A 方案：暂存唯一源）
             let urls = extract_md_paths(&args);
             if !urls.is_empty() {
+                app.state::<OpenedUrls>().0.lock().unwrap().extend(urls.clone());
+                eprintln!("[single-instance] stored {:?}, waking main window", urls);
                 if let Some(win) = app.get_webview_window("main") {
                     let _ = win.show();
                     let _ = win.unminimize();
                     let _ = win.set_focus();
                 }
-                let _ = app.emit("opened", urls);
+                let _ = app.emit("opened", Vec::<String>::new());
             }
         }))
         .plugin(tauri_plugin_opener::init())
@@ -799,20 +822,8 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, event| {
             match event {
-                tauri::RunEvent::Ready => {
-                    // 事件循环就绪：把冷启动暂存的路径补发给前端（前端此时已能 listen）
-                    let pending: Vec<String> = app
-                        .state::<OpenedUrls>()
-                        .0
-                        .lock()
-                        .unwrap()
-                        .drain(..)
-                        .collect();
-                    if !pending.is_empty() {
-                        eprintln!("[ready] flushing pending opened urls: {:?}", pending);
-                        let _ = app.emit("opened", pending);
-                    }
-                }
+                // fb10 A 方案：不再在 Ready 时 drain+emit（webview 前端此时尚未 listen，emit 丢失且暂存被清空 = 冷启动双击丢路径根因）
+                // 路径一律留在暂存区，由前端 listen 建立后 invoke take_opened_urls 主动拉取（drain 单消费，无丢无重）
                 tauri::RunEvent::Opened { urls } => {
                     // macOS/Win：文件关联打开（双击 md / 右键打开方式）
                     eprintln!("[opened-event] received {} urls: {:?}", urls.len(), urls);
@@ -830,11 +841,17 @@ pub fn run() {
                     if paths.is_empty() {
                         return;
                     }
-                    // 前端可能还没 ready（窗口刚建）——暂存，由前端主动拉取
+                    // 路径入暂存（唯一源），发空信号让前端拉取（payload 不承载路径，前端只听拉取动作）
                     app.state::<OpenedUrls>().0.lock().unwrap().extend(paths.clone());
-                    // 同时尝试直接 emit（窗口已 ready 时前端立即收到）
-                    eprintln!("[opened-event] emitting opened: {:?}", paths);
-                    let _ = app.emit("opened", paths);
+                    eprintln!("[opened-event] stored {:?}, emitting wake signal", paths);
+                    let _ = app.emit("opened", Vec::<String>::new());
+                }
+                tauri::RunEvent::MenuEvent(menu_event) => {
+                    // 自定义菜单项桥接：about/settings/ai_key/new_file/open_file/save_file
+                    // → emit "menu-event"，前端 listen 统一处理（0.9.2 反馈1：菜单无响应修复）
+                    let id = menu_event.id().as_ref();
+                    eprintln!("[menu-event] id: {id}");
+                    let _ = app.emit("menu-event", id);
                 }
                 _ => {}
             }

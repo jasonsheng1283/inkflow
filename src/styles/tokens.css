@@ -5,23 +5,29 @@
 
 :root {
   /* ---- 浅色主题（默认） ---- */
-  --bg-primary: #FBF9F5;
+  --bg-primary: #F6F1E9;
   --bg-editor: #FFFFFF;
   --bg-card: #FFFFFF;
-  --bg-sidebar: #F5F2EC;
-  --bg-hover: #EFEAE3;
-  --bg-active: #E7E1D8;
+  --bg-sidebar: #F0EAE0;
+  --bg-hover: #EAE3D7;
+  --bg-active: #E2D9CA;
   --text-primary: #2C2A27;
   --text-secondary: #6B675F;
   --text-tertiary: #9C978E;
-  --accent: #B4552D;
-  --accent-hover: #9E4A26;
-  --accent-weak: #F3E3DB;
+  --accent: #C35C3F;
+  --accent-hover: #A94B31;
+  --accent-weak: #F6E4DA;
+  /* accent 实底上的文字色（对比度守护：浅色 accent 用深字才能保住 4.5+） */
+  --on-accent: #FFFFFF;
   --success: #4A7C59;
   --warning: #B8893A;
   --error: #B3452E;
   --border: #E5E0D8;
   --code-bg: #F4F2EE;
+  /* danger 语义三档（2026-09-05 C：硬编码红归一，保留深浅层次） */
+  --danger: #C0392B;
+  --danger-hover: #A93226;
+  --danger-active: #943126;
 
   /* ---- 间距 ---- */
   --space-1: 4px;
@@ -29,8 +35,14 @@
   --space-3: 16px;
   --space-4: 24px;
   --space-5: 40px;
+  /* 2026-09-04 第二单 B：间距刻度扩展（细档供控件内部节奏，保持 4 的倍率 + 2px 半档）*/
+  --space-0: 2px;
+  --space-1-5: 6px;
+  --space-2-5: 12px;
+  --space-3-5: 20px;
 
   /* ---- 圆角 ---- */
+  --radius-xs: 6px;  /* 2026-09-04 D 收口：控件默认微圆角（AI 面板/条目等实际主流值） */
   --radius-sm: 4px;
   --radius-md: 8px;
   --radius-lg: 12px;
@@ -43,17 +55,30 @@
   --bg-elevated: var(--bg-card);
 
   /* ---- 字体 ---- */
-  /* 正文默认系统字体（2026-09-02 产品决策·0.9.2 收尾：文本编辑器默认值=系统字体底线，
+  /* 正文默认系统字体（2026-09-02 产品决策 定案·0.9.2 收尾：文本编辑器默认值=系统字体底线，
      Mac=苹方 PingFang SC。原衬线 Source Serif 4 栈保留在 fonts.ts 可选字体里） */
   --font-serif: -apple-system, "PingFang SC", "SF Pro Text", "Helvetica Neue", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   --font-ui: "Inter", "SF Pro Text", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
 
+  /* ---- 字阶（2026-09-04 第二单 A：语义化五档，消灭碎片字号）----
+     caption 11px：状态栏/角标/辅助说明
+     meta    12.5px：次要信息（侧栏文件时间/弹窗版本）
+     body    13px：正文默认（按钮/输入/列表）
+     emphasis 14px：强调文本/分组标题
+     title   15px：区块标题/弹窗标题
+     数值与现 UI 主流（13px 最多）对齐，减少视觉跳动 */
+  --fs-caption: 11px;
+  --fs-meta: 12.5px;
+  --fs-body: 13px;
+  --fs-emphasis: 14px;
+  --fs-title: 15px;
+
   /* ---- 尺寸 ---- */
   --sidebar-w: 260px;
   --outline-w: 256px;
   --editor-max-w: 960px; /* 工作态上限（编辑/分屏铺满） */
-  --editor-read-w: 680px; /* 纯预览阅读态居中宽度（R2） */
+  --editor-read-w: 960px; /* 预览阅读宽度（0.9.2 反馈2：统一为与源码一致的 960，680 太窄） */
   --statusbar-h: 28px;
 
   /* ---- 动效 ---- */
@@ -75,15 +100,45 @@
   --accent: #D97A4A;
   --accent-hover: #E08A5C;
   --accent-weak: #3A2B22;
+  --on-accent: #1E1C1A; /* 暗色 accent 偏亮 → 深字保证对比 */
   --success: #6FAF82;
   --warning: #CBA65C;
   --error: #D4644A;
   --border: #3A3733;
   --code-bg: #2A2826;
+  /* danger 三档（暗色提亮档） */
+  --danger: #E05C4A;
+  --danger-hover: #EB6F5E;
+  --danger-active: #C94A3A;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.45);
   --bg-elevated: var(--bg-card);
+}
+
+/* ============================================================
+   Terra（方向三·陶土橙高辨识）accent 覆盖组 — 2026-09-05 vis-token
+   独立维度，不绑明暗：data-accent="terra" 时无论 light/dark 都套用。
+   默认 off（data-accent 缺省）——默认色仍是方向一精修后的陶土橙 #C35C3F。
+   深色底另配一组：暗底直接照搬浅色鲜橙会刺眼，同色相按对比舒适调暗。
+   ============================================================ */
+[data-accent="terra"] {
+  /* light 下的 Terra（对照概念图方向三 #E05E2B 高辨识） */
+  --accent: #E0592B;
+  --accent-hover: #C94A1E;
+  --accent-weak: #FBE3D3;
+  --accent-muted: color-mix(in srgb, #E0592B 28%, transparent);
+  /* 浅色 Terra 鲜橙上白字仅 3.7:1 → 深字 #2C2A27 达 6.5+ */
+  --on-accent: #2C2A27;
+}
+
+[data-theme="dark"][data-accent="terra"] {
+  /* dark 下的 Terra：暗底舒适档，比 light Terra 提亮降饱和 */
+  --accent: #E87A4A;
+  --accent-hover: #F08A5E;
+  --accent-weak: #3E2A1E;
+  --accent-muted: color-mix(in srgb, #E87A4A 28%, transparent);
+  --on-accent: #1E1C1A;
 }
 
 @media (prefers-reduced-motion: reduce) {

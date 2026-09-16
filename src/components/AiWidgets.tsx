@@ -188,7 +188,11 @@ export function AiProposalBlock({
 }: ProposalBlockProps) {
   const { t } = useI18n();
   return (
-    <div className="ai-proposal" data-label={`✨ AI ${proposal.commandLabel}`} role="region" aria-label="AI 生成内容，Tab 接受，Esc 拒绝">
+    <div
+      className="ai-proposal"
+      data-label={proposal.commandLabel.includes("AI") ? `✨ ${proposal.commandLabel}` : `✨ AI ${proposal.commandLabel}`}
+      role="region" aria-label="AI 生成内容，Tab 接受，Esc 拒绝"
+    >
       <div className="ai-proposal-body">
         {proposal.content || (proposal.status === "streaming" ? "\u200b" : "")}
         {proposal.status === "streaming" && <span className="cursor-blink" />}

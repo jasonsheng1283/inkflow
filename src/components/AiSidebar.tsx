@@ -22,9 +22,11 @@ import {
   crossDocLabel,
   type CrossDocPiece,
 } from "../lib/ai-cross-doc";
-import { Send, X, Copy, CornerDownLeft, ChevronDown, Quote, FilePenLine, Files } from "lucide-react";
+import { Send, X, Copy, CornerDownLeft, ChevronDown, Quote, FilePenLine, Files, Save } from "lucide-react";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { unwrapAiMarkdown } from "../lib/ai-writeback";
+import { renderAiMarkdown, aiMdFileName } from "../lib/ai-md";
+import { getFs } from "../lib/fs";
 import { useI18n } from "../i18n";
 
 export type AiSiblingDoc = { path: string; name: string };
@@ -61,6 +63,7 @@ export function AiSidebar({
   onInsert,
   onReplaceDoc,
 }: Props) {
+  const fs = getFs();
   const { t } = useI18n();
   const [sessions, setSessions] = useState<AiSession[]>([]);
   const [activeId, setActiveId] = useState<string>("");
@@ -277,9 +280,11 @@ export function AiSidebar({
       <div className="ai-session-bar">
         <div className="ai-session-picker">
           <button
-            className="ai-session-current"
+            className={`ai-session-current${listOpen ? " active" : ""}`}
             onClick={() => setListOpen((v) => !v)}
             title={t("ai.switchSession")}
+            aria-expanded={listOpen}
+            aria-haspopup="listbox"
           >
             <span className="ai-session-name">{activeSession?.title ?? t("ai.newSession")}</span>
             <ChevronDown size={12} />
@@ -324,7 +329,12 @@ export function AiSidebar({
               <div className="ai-msg-ctx">{m.contextLabel}</div>
             )}
             <div className={`ai-msg-bubble ${m.status === "error" ? "error" : ""}`}>
-              {m.content || (m.status === "streaming" ? "…" : "")}
+              {m.role === "assistant" && m.status === "done" && m.content ? (
+                /* fb15-4：done 后 markdown 渲染（流式期纯文本防抖动） */
+                <div className="ai-msg-md" dangerouslySetInnerHTML={{ __html: renderAiMarkdown(m.content) }} />
+              ) : (
+                m.content || (m.status === "streaming" ? "…" : "")
+              )}
               {m.status === "streaming" && <span className="ai-cursor" />}
               {m.status === "error" && (
                 <div className="ai-msg-error-hint">
@@ -355,6 +365,14 @@ export function AiSidebar({
                   title={t("ai.copyFull")}
                 >
                   <Copy size={12} /> {t("ai.copyFull")}
+                </button>
+                {/* fb15-3：AI 生成内容一键存为 .md 文件（另存对话框；Web 端=浏览器下载） */}
+                <button
+                  className="ai-action-btn"
+                  onClick={() => void fs.exportFile(aiMdFileName(m.content), m.content, "md")}
+                  title={t("ai.saveAsMd")}
+                >
+                  <Save size={12} /> {t("ai.saveAsMd")}
                 </button>
               </div>
             )}

@@ -39,3 +39,4 @@ coverage
 test_out.txt
 src/_timehits.txt
 
+.vite/

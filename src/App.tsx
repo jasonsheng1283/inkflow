@@ -15,6 +15,7 @@ import { applyFontSettings } from "./lib/fonts";
 import { InkflowEditor, EditorHandle } from "./components/Editor";
 import { Sidebar } from "./components/Sidebar";
 import { Outline } from "./components/Outline";
+import { EditorTocIndicator } from "./components/EditorTocIndicator";
 import {
   AiCommandMenu,
   AiDiffView,
@@ -24,26 +25,43 @@ import {
 import { AiSidebar } from "./components/AiSidebar";
 import { ShortcutOverlay } from "./components/ShortcutOverlay";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { AboutDialog } from "./components/AboutDialog";
 import { ToastHost } from "./components/ToastHost";
 import { NewFileDialog } from "./components/NewFileDialog";
 import { migrateDocSessions, pruneOrphanSessions } from "./lib/ai-sessions";
-import { loadManifest, renameManifest, DocEntry } from "./lib/manifest";
-import { getWelcomeDoc } from "./lib/welcome";
+import { loadManifest, renameManifest, DocEntry, loadLastImport } from "./lib/manifest";
+import { resolveWikiTarget, stripTrailingNl } from "./lib/vault";
+import { passthroughRebuild } from "./lib/passthrough";
 import { useI18n, setLang } from "./i18n";
 import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useDocumentActions } from "./hooks/useDocumentActions";
 import { useFileDrop } from "./hooks/useFileDrop";
 import { useOpenUrl } from "./hooks/useOpenUrl";
+import { WelcomeGuide } from "./components/WelcomeGuide";
 import {
   PanelLeft,
   ListTree,
   Sun,
   Moon,
+  SunMoon,
   Settings as SettingsIcon,
   FileText,
   BotMessageSquare,
   Download,
+  FolderOpen,
+  Undo2,
+  FilePlus2,
 } from "lucide-react";
+import { ConfirmDialog } from "./components/ConfirmDialog";
+
+/** 设置档 → 物理档。data-theme 只允许 light/dark；system 用 OS 偏好解析。 */
+function resolvePhysicalTheme(theme: Settings["theme"]): "light" | "dark" {
+  if (theme === "light" || theme === "dark") return theme;
+  if (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: dark)")?.matches) {
+    return "dark";
+  }
+  return "light";
+}
 
 export default function App() {
   const fsRef = useRef<FsBackend>(getFs());
@@ -54,6 +72,8 @@ export default function App() {
     // 首启检测后的语言/字体在第一帧生效（避免英文闪一下；只读公开设置）
     setLang(s.language);
     applyFontSettings(s.bodyFont, s.codeFont, document.documentElement.style);
+    document.documentElement.setAttribute("data-theme", resolvePhysicalTheme(s.theme));
+    document.documentElement.setAttribute("data-accent", s.accent === "terra" ? "terra" : "");
     // 响应式：<1024px 时侧边栏默认收起（产品决策，2026-08-08）
     if (typeof window !== "undefined" && window.innerWidth < 1024 && s.sidebarVisible) {
       return { ...s, sidebarVisible: false };
@@ -65,7 +85,6 @@ export default function App() {
   // 启动时回收孤儿 AI 会话（文档已不在清单里的 path）
   useEffect(() => {
     const alive = new Set(loadManifest().map((d) => d.path));
-    alive.add("/drafts/welcome.md");
     alive.add("/drafts/untitled.md");
     pruneOrphanSessions(alive);
   }, []);
@@ -80,12 +99,15 @@ export default function App() {
   const [doc, setDoc] = useState<OpenDocument>({
     path: "/drafts/untitled.md",
     name: "untitled.md",
-    content: getWelcomeDoc(settings.language),
+    content: "",
     isDraft: true,
   });
-  const [markdown, setMarkdown] = useState(getWelcomeDoc(settings.language));
+  const [markdown, setMarkdown] = useState("");
   // 三态视图（第五轮 产品决策）：source（源码，主）| split（源码+预览并排）| preview（所见即所得+块控点）
-  const [viewMode, setViewMode] = useState<"source" | "split" | "preview">("source");
+  // 0.9.2 反馈3：默认 preview（阅读为主）+ 启动记忆上次视图
+  const [viewMode, setViewMode] = useState<"source" | "split" | "preview">(
+    settings.lastView ?? "preview"
+  );
   const [renaming, setRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState("");
   // 视图切换统一入口：Ctrl+' 在edit↔preview 间循环；三态由顶栏 segmented 显性切换
@@ -125,10 +147,17 @@ export default function App() {
       toast("err", t("toast.renameFailed"));
     }
   }, [renameValue, doc, fs, markdown]);
-  const [sourceContent, setSourceContent] = useState(getWelcomeDoc(settings.language));
+  const [sourceContent, setSourceContent] = useState("");
   const [saved, setSaved] = useState(true);
 
 const setView = useCallback((mode: "source" | "split" | "preview") => {
+    // 0.9.2 反馈3：记忆上次视图，下次启动恢复
+    setSettings((s) => {
+      if (s.lastView === mode) return s;
+      const next = { ...s, lastView: mode };
+      saveSettings(next);
+      return next;
+    });
     setViewMode((prev) => {
       // preview/split →source：渲染侧内容同步到源码（渲染侧是编辑侧）
       if (mode !== "preview" && prev === "preview") {
@@ -158,14 +187,29 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
   // 重命名当前文档（顶栏标题点击编辑，回车失焦保存）
   
   const [saveFlash, setSaveFlash] = useState<"ok" | "err" | null>(null);
+  // fb11-2：保存反馈改状态栏常显——最近一次保存时间；手动 Cmd+S 闪亮回落
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  // fb11-4：新建中的文件临时置顶+高亮（保存成功或点选其他后回落）
+  const [newDocPath, setNewDocPath] = useState<string | null>(null);
   const [headings, setHeadings] = useState<{ text: string; level: number }[]>([]);
   const [hasSelection, setHasSelection] = useState(false);
   const [selectedText, setSelectedText] = useState("");
   const { t } = useI18n();
   const [showSettings, setShowSettings] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [showAbout, setShowAbout] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  /** fb8-3：自绘 File 菜单（Web 端；桌面用原生菜单）——「打开/撤销上次导入」 */
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [aiSidebarOpen, setAiSidebarOpen] = useState(false);
   const [showNewFile, setShowNewFile] = useState(false);
+  /** fb8-3：撤销上次导入确认（存 N 数量）——从 Sidebar 迁到 App 层（File 菜单入口共用） */
+  const [confirmUndoImport, setConfirmUndoImport] = useState<number | null>(null);
+  /** fb8-3：是否有可撤销的上次导入（File 菜单入口显隐/可用） */
+  const [lastImportN, setLastImportN] = useState<number | null>(() => {
+    const rec = loadLastImport();
+    return rec && rec.paths.length > 0 ? rec.paths.length : null;
+  });
 
   // 面板优先级（产品决策 2026-08-08）：编辑区 > AI 侧栏 > 大纲 > 侧边栏
   // 编辑区宽度是硬约束；打开 AI 侧栏（深度编辑态）时收起大纲（导航，用完即走）
@@ -187,6 +231,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
     ai.close();
     setShowSettings(false);
     setShowShortcuts(false);
+    setShowAbout(false);
     setAiSidebarOpen(false);
     setShowNewFile(false);
   }, [ai]);
@@ -215,11 +260,21 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
 
   /* ---------------- 主题 ---------------- */
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", settings.theme);
+    const applyPhysicalTheme = () => {
+      const physical = resolvePhysicalTheme(settings.theme);
+      document.documentElement.setAttribute("data-theme", physical);
+      document.documentElement.setAttribute("data-accent", settings.accent === "terra" ? "terra" : "");
+    };
+    applyPhysicalTheme();
     document.documentElement.style.fontSize = `${settings.fontSize}px`;
     applyFontSettings(settings.bodyFont, settings.codeFont, document.documentElement.style);
     setLang(settings.language);
-  }, [settings.theme, settings.fontSize, settings.bodyFont, settings.codeFont, settings.language]);
+
+    if (settings.theme !== "system") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", applyPhysicalTheme);
+    return () => mq.removeEventListener("change", applyPhysicalTheme);
+  }, [settings.theme, settings.accent, settings.fontSize, settings.bodyFont, settings.codeFont, settings.language]);
 
   /* ---------------- Toast ---------------- */
   const toast = useCallback((kind: "ok" | "err" | "info", msg: string, action?: string) => {
@@ -235,29 +290,112 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
   const [editorKey, setEditorKey] = useState(0);
   const [sidebarKey, setSidebarKey] = useState(0);
 
+  /* ---- 欢迎引导（fb10 产品决策 裁决：独立 overlay，不挂文档/不进文件列表） ----
+   * 显示 = !welcomeHidden（首启默认 false）&& !guideDismissed（会话级让路）
+   * 「开始使用」→ welcomeHidden=true 持久关闭；打开/新建/编辑任何文档 → 会话级消失 */
+  const [guideDismissed, setGuideDismissed] = useState(false);
+  const guideInitRef = useRef<{ path: string; md: string; sc: string; key: number } | null>(null);
+  useEffect(() => {
+    const cur = { path: doc.path, md: markdown, sc: sourceContent, key: editorKey };
+    if (!guideInitRef.current) {
+      guideInitRef.current = cur;
+      return;
+    }
+    const init = guideInitRef.current;
+    if (cur.path !== init.path || cur.md !== init.md || cur.sc !== init.sc || cur.key !== init.key) {
+      setGuideDismissed(true);
+    }
+  }, [doc.path, markdown, sourceContent, editorKey]);
+
+  const handleStartGuide = useCallback(() => {
+    // 「开始使用」：持久关闭（此后任何冷启动不再自动显示；设置里可重新查看）
+    setSettings((s) => {
+      const next = { ...s, welcomeHidden: true };
+      saveSettings(next);
+      return next;
+    });
+    setGuideDismissed(true);
+  }, [setSettings]);
+
+  const handleReviewGuide = useCallback(() => {
+    // 设置面板「重新查看欢迎引导」：恢复首启态并立即显示
+    setSettings((s) => {
+      const next = { ...s, welcomeHidden: false };
+      saveSettings(next);
+      return next;
+    });
+    setGuideDismissed(false);
+  }, [setSettings]);
+
+  /* fb14（真机反馈）：提案块是「当前文档+当前视图」的上下文物——
+     切文档（openDoc 必 bump editorKey）或切视图模式时自动收掉，
+     避免提案钉在屏幕上跟着新文档走（AI 侧栏重开时由用户重新发起）。 */
+  const aiPhaseRef = useRef(ai.phase);
+  aiPhaseRef.current = ai.phase;
+  useEffect(() => {
+    if (aiPhaseRef.current.mode !== "idle") {
+      ai.close();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editorKey, viewMode]);
+
   /* ---------------- 保存 ---------------- */
+  /* fb15-2：保存三态指示器——saving 态覆盖自动保存与手动保存 */
+  const [saving, setSaving] = useState(false);
   const save = useCallback(async (opts?: { silent?: boolean }) => {
     const current = docRef.current;
+    // 虚拟草稿（/drafts/ 前缀，welcome/untitled）不落盘：内容仅内存，保存无意义（fb6 #2 收口）
+    if (current.isDraft) {
+      savedRef.current = true;
+      setSaved(true);
+      return true;
+    }
     // 源码为主模式：最后在源码 textarea 编辑则保存源码内容，否则取milkdown 内容（第五轮 产品决策）
-    const content = lastEditedRef.current === "source" ? sourceContent : (editorRef.current?.getMarkdown() ?? markdown);
+    let content = lastEditedRef.current === "source" ? sourceContent : (editorRef.current?.getMarkdown() ?? markdown);
+    // 0.10 vault 往返守门（任务卡 5.1 硬验收 + 产品决策 终审块级透传）：
+    // ①「仅尾换行差」= 未编辑 → 写回原文（字节级保真）
+    // ② 真编辑 → 块级透传：没碰过的块写回原文字节，只让编辑过的块走序列化
+    //    （防 remark normalize 反手改写 _emphasis_/行尾双空格等用户没碰的内容）
+    if (lastEditedRef.current !== "source") {
+      const original = docRef.current.content ?? "";
+      if (original && stripTrailingNl(content) !== stripTrailingNl(original)) {
+        // 真编辑 → 块级透传重建（未碰块字节保真）
+        content = passthroughRebuild(original, content);
+      } else if (original) {
+        // 未编辑（含 remark 补尾换行差）→ 写回原文
+        content = original;
+      }
+    }
     setMarkdown(content);
+    setSaving(true);
     const ok = await fs.writeFile(current.path, content);
+    setSaving(false);
+    if (ok) {
+      // 更新守门基准：本次写入内容成为新的「磁盘原文」（连续保存不再与陈旧原文比对）
+      const updated = { ...current, content };
+      docRef.current = updated;
+      setDoc(updated);
+    }
     savedRef.current = ok;
     setSaved(ok);
     setSaveFlash(ok ? "ok" : "err");
+    if (ok) {
+      setLastSavedAt(Date.now());
+      // fb11-4：保存成功 → 新建置顶高亮回落（名称排序位）
+      setNewDocPath((cur) => (cur === current.path ? null : cur));
+    }
     setTimeout(() => setSaveFlash(null), 1600);
-    if (!opts?.silent) {
-      if (ok) toast("ok", t("toast.saved"));
+    // fb11-2：保存成功不再弹右上角 toast（干扰），改状态栏常显「已保存 HH:MM:SS」+ 手动闪亮
+    if (!ok) {
+      if (opts?.silent) toast("err", t("toast.autoSaveFailed"), "retry");
       else toast("err", t("toast.saveFailedRetry"), "retry");
-    } else if (!ok) {
-      toast("err", t("toast.autoSaveFailed"), "retry");
     }
     return ok;
   }, [fs, markdown, sourceContent, toast]);
 
-  // 桌面端自动保存：未保存变更后 1.5s debounce（虚拟草稿不自动落盘）
+  // 自动保存：未保存变更后 1.5s debounce（虚拟草稿不自动落盘）
+  // fb11-2：Web 端同批补齐（原仅桌面端）——Web 端 writeFile 落 localStorage drafts
   useEffect(() => {
-    if (!fs.isDesktop) return;
     if (doc.isDraft) return;
     if (saved) return;
     const timer = window.setTimeout(() => {
@@ -269,13 +407,13 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
   const {
     openPath,
     openMany,
-    handleOpenWelcome,
-    handleHideWelcome,
-    handleRecreateWelcome,
     handleOpenDialog,
     handleImportFolder,
+    importDirByPath,
     handleNewFile,
     handleDeleteFile,
+    handleUndoLastImport,
+    handleRemoveDir,
   } = useDocumentActions({
     fs,
     toast,
@@ -289,7 +427,8 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
     savedRef,
     setEditorKey,
     setSidebarKey,
-    setSettings,
+    onLastImportChanged: (n) => setLastImportN(n),
+    onNewFileCreated: setNewDocPath,
   });
 
   const { dragging: fileDragging } = useFileDrop({
@@ -298,12 +437,98 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
     openMany,
   });
 
+  /** fb8-3：File 菜单「撤销上次导入…」→ 弹确认（有可撤销记录时） */
+  const handleRequestUndoImport = useCallback(() => {
+    const rec = loadLastImport();
+    if (!rec || rec.paths.length === 0) {
+      toast("info", t("sidebar.noUndoImport"));
+      return;
+    }
+    setConfirmUndoImport(rec.paths.length);
+  }, [toast, t]);
+
   // 文件关联打开（双击 .md / 打开方式 → Inkflow）
   useOpenUrl({
     fs,
     toast,
     openMany,
   });
+
+  /* ---------------- macOS 原生菜单事件（0.9.2 反馈1：菜单无响应修复） ----------------
+   * Rust 侧 RunEvent::MenuEvent → emit "menu-event"（payload=menu_id），
+   * 前端统一收口分发：about/settings/ai_key/new_file/open_file/save_file */
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    let cancelled = false;
+    void import("@tauri-apps/api/event").then(({ listen }) => {
+      if (cancelled) return;
+      void listen<string>("menu-event", (e) => {
+        const id = e.payload;
+        switch (id) {
+          case "about":
+            closeOverlays();
+            setShowAbout(true);
+            break;
+          case "settings":
+            closeOverlays();
+            setShowSettings(true);
+            break;
+          case "ai_key":
+            closeOverlays();
+            setShowSettings(true); // AI Key 在设置面板内（apiKey 区）
+            break;
+          case "new_file":
+            requestNewFile();
+            break;
+          case "open_file":
+            handleOpenDialog();
+            break;
+          case "save_file":
+            void save();
+            break;
+          case "undo_import":
+            // fb8-3：File 菜单「撤销上次导入…」（无快捷键）→ 弹确认
+            handleRequestUndoImport();
+            break;
+          default:
+            break;
+        }
+      }).then((u) => {
+        // 组件已卸载 → 立即取消监听；否则保存 unlisten 供 cleanup
+        if (cancelled) u();
+        else unlisten = u;
+      });
+    });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 导出下拉/自绘 File 菜单：点击外部/Esc 关闭
+  useEffect(() => {
+    if (!exportMenuOpen && !fileMenuOpen) return;
+    const close = (e: MouseEvent) => {
+      const el = e.target as HTMLElement;
+      if (!el.closest(".export-wrap")) {
+        setExportMenuOpen(false);
+        setFileMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setExportMenuOpen(false);
+        setFileMenuOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [exportMenuOpen, fileMenuOpen]);
 
   /* ---------------- 编辑器ready ---------------- */
   const handleEditorReady = useCallback((handle: EditorHandle) => {
@@ -346,6 +571,21 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
     setSelectedText(text);
     if (editorRef.current) setCursorContext(editorRef.current.getCursorContext());
   }, []);
+
+  /* ---------------- 0.10 vault：[[ ]] 点击跳转 ---------------- */
+  // 解析目标 → 已索引文档（basename 不区分大小写、多命中取最短路径）→ 打开；
+  // 未命中 → toast 提示，绝不创建文件（磁盘零改动红线）
+  const handleWikiClick = useCallback(
+    (payload: { target: string }) => {
+      const resolved = resolveWikiTarget(payload.target, docs);
+      if (resolved) {
+        void openPath(resolved);
+      } else {
+        toast("info", t("toast.wikiTargetNotFound", { target: payload.target }));
+      }
+    },
+    [docs, openPath, toast, t]
+  );
 
   /* ---------------- AI 触发 ---------------- */
   // AI 菜单触发点锚定（第十二轮）：WYSIWYG 选区 →选区 rect；源码 textarea 聚焦 →光标行估算
@@ -472,6 +712,64 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
         {/* 顶部迷你工具栏（极简：只有必要图标） */}
         <div className="topbar">
           <div className="topbar-left">
+            {/* fb8-3：Web 端自绘 File 菜单（镜像桌面原生 File 菜单；撤销上次导入仅在可撤销时出现） */}
+            {!fs.isDesktop && (
+              <div className="export-wrap" style={{ position: "relative" }}>
+                <button
+                  className={`file-menu-trigger ${fileMenuOpen ? "active" : ""}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setFileMenuOpen((v) => !v);
+                  }}
+                  aria-haspopup="menu"
+                  aria-expanded={fileMenuOpen}
+                >
+                  {t("toolbar.file")}
+                </button>
+                {fileMenuOpen && (
+                  <div className="export-menu file-menu" role="menu" style={{ position: "absolute", left: 0, top: "calc(100% + 6px)" }}>
+                    <button
+                      type="button"
+                      className="export-menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setFileMenuOpen(false);
+                        requestNewFile();
+                      }}
+                    >
+                      <FilePlus2 size={13} /> {t("sidebar.newDoc")}
+                    </button>
+                    <button
+                      type="button"
+                      className="export-menu-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setFileMenuOpen(false);
+                        handleOpenDialog();
+                      }}
+                    >
+                      <FolderOpen size={13} /> {t("sidebar.openFileEllipsis")}
+                    </button>
+                    {lastImportN !== null && (
+                      <>
+                        <div className="export-menu-sep" />
+                        <button
+                          type="button"
+                          className="export-menu-item"
+                          role="menuitem"
+                          onClick={() => {
+                            setFileMenuOpen(false);
+                            handleRequestUndoImport();
+                          }}
+                        >
+                          <Undo2 size={13} /> {t("sidebar.undoImportAction", { n: lastImportN })}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <button
               className={`icon-btn ${settings.sidebarVisible ? "active" : ""}`}
               onClick={() =>
@@ -498,7 +796,10 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
             >
               <ListTree size={16} />
             </button>
-            <span className="topbar-title" title={t("sidebar.rename")}>
+            <span
+              className={`topbar-title${renaming ? " renaming" : ""}`}
+              title={t("sidebar.rename")}
+            >
               <FileText size={14} />
               {renaming ? (
                 <input
@@ -522,14 +823,14 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
             </span>
           </div>
           <div className="topbar-right">
-            {/* 三态视图切换：源码 | 分屏 | 预览（显性切换组件） */}
+            {/* 三态视图切换：预览 | 分屏 | 源码（0.9.2 反馈3：预览默认+入口第一） */}
             <div className="view-switch" role="group" aria-label={t("toolbar.viewSwitch")}>
               <button
-                className={`view-switch-btn ${viewMode === "source" ? "active" : ""}`}
-                onClick={() => setView("source")}
-                title={t("toolbar.source")}
+                className={`view-switch-btn ${viewMode === "preview" ? "active" : ""}`}
+                onClick={() => setView("preview")}
+                title={t("toolbar.preview")}
               >
-                {t("toolbar.source")}
+                {t("toolbar.preview")}
               </button>
               <button
                 className={`view-switch-btn ${viewMode === "split" ? "active" : ""}`}
@@ -539,31 +840,70 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                 {t("toolbar.split")}
               </button>
               <button
-                className={`view-switch-btn ${viewMode === "preview" ? "active" : ""}`}
-                onClick={() => setView("preview")}
-                title={t("toolbar.preview")}
+                className={`view-switch-btn ${viewMode === "source" ? "active" : ""}`}
+                onClick={() => setView("source")}
+                title={t("toolbar.source")}
               >
-                {t("toolbar.preview")}
+                {t("toolbar.source")}
               </button>
             </div>
             <span className="topbar-divider" />
-            {/* 操作绀*/}
-            <button
-              className="icon-btn"
-              onClick={async () => {
-                const md = editorRef.current?.getMarkdown() ?? markdown;
-                const name = `${docTitle}.md`;
-                try {
-                  const ok = await fs.exportFile(name, md);
-                  if (ok) toast("ok", fs.isDesktop ? t("toast.exportedTo") : t("toast.exported"));
-                } catch {
-                  toast("err", t("toast.exportFailed"));
-                }
-              }}
-              title={t("toolbar.exportTo")}
-            >
-              <Download size={16} />
-            </button>
+            {/* 导出：Markdown / HTML（0.9.2 反馈4：支持 html 导出，服务文件发送） */}
+            <div className="export-wrap" style={{ position: "relative" }}>
+              <button
+                className={`icon-btn ${exportMenuOpen ? "active" : ""}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExportMenuOpen((v) => !v);
+                }}
+                title={t("toolbar.exportTo")}
+                aria-haspopup="menu"
+                aria-expanded={exportMenuOpen}
+              >
+                <Download size={16} />
+              </button>
+              {exportMenuOpen && (
+                <div className="export-menu" role="menu" style={{ position: "absolute", right: 0, top: "calc(100% + 6px)" }}>
+                  <button
+                    type="button"
+                    className="export-menu-item"
+                    role="menuitem"
+                    onClick={async () => {
+                      setExportMenuOpen(false);
+                      const md = editorRef.current?.getMarkdown() ?? markdown;
+                      try {
+                        const ok = await fs.exportFile(`${docTitle}.md`, md, "md");
+                        if (ok) toast("ok", fs.isDesktop ? t("toast.exportedTo") : t("toast.exported"));
+                      } catch {
+                        toast("err", t("toast.exportFailed"));
+                      }
+                    }}
+                  >
+                    <FileText size={13} /> Markdown (.md)
+                  </button>
+                  <button
+                    type="button"
+                    className="export-menu-item"
+                    role="menuitem"
+                    onClick={async () => {
+                      setExportMenuOpen(false);
+                      try {
+                        const body = editorRef.current?.getDocHtml() ?? "";
+                        const html = body
+                          ? `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${docTitle}</title><style>body{max-width:820px;margin:40px auto;padding:0 20px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;line-height:1.75;color:#1f2328}pre{background:#f6f8fa;padding:14px;border-radius:8px;overflow-x:auto}code{background:#f6f8fa;padding:2px 5px;border-radius:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.9em}pre code{background:none;padding:0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #d0d7de;padding:6px 12px}th{background:#f6f8fa}blockquote{border-left:4px solid #d0d7de;margin:0;padding-left:16px;color:#57606a}img{max-width:100%}</style></head><body>${body}</body></html>`
+                          : "";
+                        const ok = await fs.exportFile(`${docTitle}.html`, html, "html");
+                        if (ok) toast("ok", fs.isDesktop ? t("toast.exportedTo") : t("toast.exported"));
+                      } catch {
+                        toast("err", t("toast.exportFailed"));
+                      }
+                    }}
+                  >
+                    <FileText size={13} /> HTML (.html)
+                  </button>
+                </div>
+              )}
+            </div>
                         <span className="topbar-divider" />
             {/* 创作区 */}
             <button className="icon-btn" onClick={openAiMenu} title={t("toolbar.aiPen")}>
@@ -577,19 +917,28 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
               <BotMessageSquare size={16} />
             </button>
             <span className="topbar-divider" />
-            {/* 偏好区 */}
+            {/* 偏好区：主题纯点击轮转（0.9.2 反馈5 修正：跟随系统→浅色→深色循环，无菜单）
+                图标 = 当前档位（浅=太阳/深=月亮/跟随=SunMoon 半日半月），点击瞬间切换即反馈 */}
             <button
               className="icon-btn"
               onClick={() =>
                 setSettings((s) => {
-                  const next: Settings = { ...s, theme: s.theme === "light" ? "dark" : "light" };
+                  const order = ["system", "light", "dark"] as const;
+                  const idx = order.indexOf(s.theme as (typeof order)[number]);
+                  const next: Settings = { ...s, theme: order[(idx + 1) % order.length] };
                   saveSettings(next);
                   return next;
                 })
               }
               title={t("toolbar.theme")}
             >
-              {settings.theme === "light" ? <Moon size={16} /> : <Sun size={16} />}
+              {settings.theme === "system" ? (
+                <SunMoon size={16} />
+              ) : settings.theme === "dark" ? (
+                <Moon size={16} />
+              ) : (
+                <Sun size={16} />
+              )}
             </button>
             <button
               className="icon-btn"
@@ -610,14 +959,17 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
               fs={fs}
               currentPath={doc.path}
               docs={docs}
-              onOpenPath={openPath}
+              onOpenPath={(p) => {
+                // fb11-4：点选其他文件 → 新建置顶高亮回落
+                setNewDocPath((cur) => (cur && cur !== p ? null : cur));
+                openPath(p);
+              }}
               onCreateFile={requestNewFile}
               onOpenFile={handleOpenDialog}
               onImportFolder={handleImportFolder}
-              onOpenWelcome={handleOpenWelcome}
-              welcomeHidden={settings.welcomeHidden}
-              onHideWelcome={handleHideWelcome}
+              onImportDirByPath={importDirByPath}
               onDeleteFile={handleDeleteFile}
+              onRemoveDir={handleRemoveDir}
               onFileRenamed={(oldPath, newPath, newName) => {
                 // 列表内重命名：同步当前文档+ manifest
                 if (docRef.current.path === oldPath) {
@@ -627,6 +979,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                 }
                 setDocs(renameManifest(oldPath, newPath, newName));
               }}
+              pinnedPath={newDocPath}
             />
           )}
 
@@ -643,9 +996,18 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                   viewMode={viewMode}
                   sourceContent={sourceContent}
                   onSourceChange={handleSourceChange}
+                  onWikiClick={handleWikiClick}
                 />
               </div>
             </div>
+
+            {/* 0.9.2 反馈1：编辑区左缘常驻目录指示条（preview 模式） */}
+            {viewMode === "preview" && (
+              <EditorTocIndicator
+                headings={headings}
+                onJump={(index) => editorRef.current?.jumpToHeading(index)}
+              />
+            )}
 
             {/* 划词操作条：选中文字时出现在编辑区底部*/}
             {hasSelection && ai.phase.mode === "idle" && (
@@ -708,7 +1070,7 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
           )}
         </div>
 
-        {/* 状态栏 */}
+        {/* 状态栏 —— fb15-1/2：保存状态收口右下角单一三态指示器（未保存●/保存中◌/已保存✓+时间），左下角只留字数 */}
         <div className="statusbar">
           <div className="status-left">
             {settings.showWordCount && (
@@ -717,18 +1079,55 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
                 {t("editor.wordCountLabel", { n: wordCount })}
               </span>
             )}
-            {saveFlash && (
-              <span className={`status-item ${saveFlash === "ok" ? "" : ""}`}>
-                <span className={`status-dot ${saveFlash === "ok" ? "success" : "error"}`} />
-                {saveFlash === "ok" ? t("common.saved") : t("toast.saveFailed")}
+            {saveFlash === "err" && (
+              <span className="status-item">
+                <span className="status-dot error" />
+                {t("toast.saveFailed")}
               </span>
             )}
           </div>
           <div className="status-right">
             <span className="status-item">{fs.isDesktop ? t("statusbar.desktop") : t("statusbar.web")}</span>
             {fs.isDesktop ? (
-              <span className="status-item">
-                {saved ? t("statusbar.saved") : t("statusbar.unsaved")}
+              <span
+                className={`status-item save-state ${
+                  saveFlash === "err" ? "is-error" : saving ? "is-saving" : saved ? (saveFlash === "ok" ? "is-saved-flash" : "is-saved") : "is-unsaved"
+                }`}
+                title={
+                  saveFlash === "err"
+                    ? t("toast.saveFailed")
+                    : saving
+                      ? t("statusbar.saving")
+                      : saved
+                        ? lastSavedAt !== null
+                          ? t("statusbar.autoSavedAt", { time: new Date(lastSavedAt).toLocaleTimeString([], { hour12: false }) })
+                          : t("statusbar.saved")
+                        : t("statusbar.unsaved")
+                }
+              >
+                {saveFlash === "err" ? (
+                  <>
+                    <span className="status-dot error" />
+                    {t("toast.saveFailed")}
+                  </>
+                ) : saving ? (
+                  <>
+                    <span className="save-spinner" aria-hidden="true" />
+                    {t("statusbar.saving")}
+                  </>
+                ) : saved ? (
+                  <>
+                    <span className="status-dot success" />
+                    {saveFlash === "ok" && lastSavedAt !== null
+                      ? t("statusbar.autoSavedAt", { time: new Date(lastSavedAt).toLocaleTimeString([], { hour12: false }) })
+                      : t("statusbar.saved")}
+                  </>
+                ) : (
+                  <>
+                    <span className="status-dot unsaved" />
+                    {t("statusbar.unsaved")}
+                  </>
+                )}
               </span>
             ) : (
               <span className="status-item">{t("statusbar.localOnly")}</span>
@@ -788,8 +1187,15 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
         <SettingsPanel
           settings={settings}
           onOpenShortcuts={() => setShowShortcuts(true)}
-          onOpenWelcome={handleOpenWelcome}
-          onRecreateWelcome={handleRecreateWelcome}
+          onReviewGuide={handleReviewGuide}
+          onApplyFonts={(bodyFont, codeFont) => {
+            setSettings((s) => {
+              if (s.bodyFont === bodyFont && s.codeFont === codeFont) return s;
+              const next = { ...s, bodyFont, codeFont };
+              saveSettings(next);
+              return next;
+            });
+          }}
           onSave={(next, opts) => {
             setSettings(next);
             saveSettings(next);
@@ -799,6 +1205,36 @@ const setView = useCallback((mode: "source" | "split" | "preview") => {
           }}
           onClose={() => setShowSettings(false)}
         />
+      )}
+
+      {/* 关于弹窗（0.9.2 反馈B：菜单 About → Typora 式弹窗） */}
+      {showAbout && <AboutDialog onClose={() => setShowAbout(false)} />}
+
+      {/* fb8-3：撤销上次导入确认（File 菜单入口；从侧栏迁至 App 层统一） */}
+      <ConfirmDialog
+        open={confirmUndoImport !== null}
+        title={t("sidebar.undoImportTitle")}
+        message={
+          <>
+            {t("sidebar.confirmUndoImport", { n: confirmUndoImport ?? 0 })}
+            <br />
+            {t("sidebar.confirmRemoveDetail")}
+          </>
+        }
+        confirmText={t("sidebar.undoImportConfirm")}
+        cancelText={t("common.cancel")}
+        danger
+        onConfirm={() => {
+          const n = confirmUndoImport;
+          setConfirmUndoImport(null);
+          if (n !== null) void handleUndoLastImport();
+        }}
+        onCancel={() => setConfirmUndoImport(null)}
+      />
+
+      {/* 欢迎引导（fb10：独立 overlay；首启 welcomeHidden=false 且会话未 dismiss 时显示；遮罩不拦底下编辑区） */}
+      {!settings.welcomeHidden && !guideDismissed && (
+        <WelcomeGuide onStart={handleStartGuide} />
       )}
 
       {/* Toast */}

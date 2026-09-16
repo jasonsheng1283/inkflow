@@ -1,7 +1,7 @@
 // ============================================================
-// P1-2 标记可见性 — 光标进入加粗/斜体/链接/行内代码/删除线时
-// 在边界插入不可编辑的 Markdown 定界符装饰（Typora 近似）
-// + Ctrl+\ 预览当前块源码（挂账方案②）
+// P1-2 mark 可见性 — 光标进入加粗/斜体/链接/行内代码/删除线时
+// 高亮当前编辑的 mark 区间（0.9.2 反馈3：移除边界 MD 定界符 widget——
+// widget 占位挤动排版，用户阅读受干扰；改用纯 inline 高亮不占位）
 // ============================================================
 
 import type { MilkdownPlugin } from "@milkdown/ctx";
@@ -12,27 +12,7 @@ import { Decoration, DecorationSet } from "@milkdown/prose/view";
 
 const KEY = new PluginKey("inkflow-mark-visibility");
 
-type DelimSpec = { open: string; close: (mark: Mark) => string };
-
-const DELIMS: Record<string, DelimSpec> = {
-  strong: { open: "**", close: () => "**" },
-  emphasis: { open: "*", close: () => "*" },
-  inlineCode: { open: "`", close: () => "`" },
-  strike_through: { open: "~~", close: () => "~~" },
-  link: {
-    open: "[",
-    close: (mark) => `](${String(mark.attrs.href ?? "")})`,
-  },
-};
-
-function makeDelimEl(text: string, kind: "open" | "close"): HTMLElement {
-  const el = document.createElement("span");
-  el.className = `md-mark-delim md-mark-delim-${kind}`;
-  el.textContent = text;
-  el.contentEditable = "false";
-  el.setAttribute("aria-hidden", "true");
-  return el;
-}
+const MARK_TYPES = ["strong", "emphasis", "inlineCode", "strike_through", "link"];
 
 /** 在父 textblock 内找包含 pos、且 mark.eq 连续的区间 */
 export function findMarkRange(
@@ -81,27 +61,14 @@ export function buildMarkVisibilityDecorations(state: EditorState): DecorationSe
   // 代码块内不显示
   if ($pos.parent.type.name === "code_block") return null;
 
-  const decos: ReturnType<typeof Decoration.widget>[] = [];
+  const decos: ReturnType<typeof Decoration.inline>[] = [];
   const activeNames = new Set($pos.marks().map((m) => m.type.name));
 
-  for (const typeName of Object.keys(DELIMS)) {
+  for (const typeName of MARK_TYPES) {
     if (!activeNames.has(typeName)) continue;
     const range = findMarkRange(state.doc, pos, typeName);
     if (!range) continue;
-    const spec = DELIMS[typeName];
-    const open = spec.open;
-    const close = spec.close(range.mark);
     decos.push(
-      Decoration.widget(
-        range.from,
-        () => makeDelimEl(open, "open"),
-        { side: -1, key: `mv-open-${typeName}-${range.from}` }
-      ),
-      Decoration.widget(
-        range.to,
-        () => makeDelimEl(close, "close"),
-        { side: 1, key: `mv-close-${typeName}-${range.to}` }
-      ),
       Decoration.inline(range.from, range.to, { class: "md-mark-active" })
     );
   }

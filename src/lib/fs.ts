@@ -9,6 +9,8 @@ export interface FileEntry {
   name: string;
   path: string;
   isDir: boolean;
+  /** 文件修改时间毫秒时间戳；目录/不可得时为 0（导入时前端显示「—」） */
+  mtime?: number;
 }
 
 export interface OpenDocument {
@@ -32,8 +34,9 @@ export interface FsBackend {
   writeFile(path: string, content: string): Promise<boolean>;
   /** 新建文件，返回路径 */
   createFile(path: string, name: string, content: string): Promise<string>;
-  /** 导出（下载）文本文件；返回是否实际写出（取消另存为则为 false） */
-  exportFile(name: string, content: string): Promise<boolean>;
+  /** 导出（下载）文本文件；返回是否实际写出（取消另存为则为 false）。
+   * format 决定扩展名/filter（0.9.2 反馈4：md/html） */
+  exportFile(name: string, content: string, format?: "md" | "html"): Promise<boolean>;
   /** 重命名文件（返回新 path；不支持返回 null） */
   renameFile?(oldPath: string, newName: string): Promise<string | null>;
   /** 删除文件（返回是否成功） */
@@ -67,7 +70,7 @@ export async function ensurePathAccess(path: string): Promise<void> {
 }
 
 /**
- * 桌面端：拖拽路径的授权检查（产品需求）
+ * 桌面端：拖拽路径的授权检查（产品需求2 要求）
  * 已授权 → 返回 true；未授权 → 弹「打开文件夹」对话框让用户手动授权该目录，取消则 false。
  */
 export async function ensurePathAccessWithDialog(path: string): Promise<boolean> {
@@ -164,11 +167,14 @@ class TauriFs implements FsBackend {
     }
   }
 
-  async exportFile(name: string, content: string): Promise<boolean> {
+  async exportFile(name: string, content: string, format: "md" | "html" = "md"): Promise<boolean> {
     const { save } = await import("@tauri-apps/plugin-dialog");
+    const isHtml = format === "html";
+    const ext = isHtml ? "html" : "md";
+    const fname = name.endsWith(`.${ext}`) ? name : name.replace(/\.md$/, "") + "." + ext;
     const path = await save({
-      defaultPath: name,
-      filters: [{ name: "Markdown", extensions: ["md"] }],
+      defaultPath: fname,
+      filters: [{ name: isHtml ? "HTML" : "Markdown", extensions: [ext] }],
       title: tt("fs.exportMarkdown"),
     });
     if (!path) return false;
@@ -180,7 +186,7 @@ class TauriFs implements FsBackend {
   async homeDir(): Promise<string | null> {
     try {
       const home = (await tauriInvoke("get_home_dir")) as string | null;
-      // 不再自动登记 $HOME（产品决策：默认 Documents + 用户明确选的目录）
+      // 不再自动登记 $HOME（产品决策 拍板：默认 Documents + 用户明确选的目录）
       return home;
     } catch {
       return null;
@@ -318,8 +324,12 @@ class WebFs implements FsBackend {
     return false;
   }
 
-  async exportFile(name: string, content: string): Promise<boolean> {
+  async exportFile(name: string, content: string, format: "md" | "html" = "md"): Promise<boolean> {
     // 优先「另存为」式 File System Access API
+    const isHtml = format === "html";
+    const ext = isHtml ? "html" : "md";
+    const mime = isHtml ? "text/html" : "text/markdown";
+    const fname = name.endsWith(`.${ext}`) ? name : name.replace(/\.md$/, "") + "." + ext;
     const w = window as unknown as {
       showSaveFilePicker?: (opts?: unknown) => Promise<{
         createWritable(): Promise<{ write(data: Blob): Promise<void>; close(): Promise<void> }>;
@@ -328,11 +338,11 @@ class WebFs implements FsBackend {
     if (w.showSaveFilePicker) {
       try {
         const handle = await w.showSaveFilePicker({
-          suggestedName: name,
-          types: [{ description: "Markdown", accept: { "text/markdown": [".md"] } }],
+          suggestedName: fname,
+          types: [{ description: isHtml ? "HTML" : "Markdown", accept: { [mime]: [`.${ext}`] } }],
         });
         const writable = await handle.createWritable();
-        await writable.write(new Blob([content], { type: "text/markdown;charset=utf-8" }));
+        await writable.write(new Blob([content], { type: `${mime};charset=utf-8` }));
         await writable.close();
         return true;
       } catch (e) {
@@ -340,11 +350,11 @@ class WebFs implements FsBackend {
         throw e;
       }
     }
-    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
+    const blob = new Blob([content], { type: `${mime};charset=utf-8` });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = name;
+    a.download = fname;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;

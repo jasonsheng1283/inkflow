@@ -124,6 +124,25 @@ describe("启动路径不读/不写钥匙串", () => {
   });
 });
 
+describe("theme 三态存储兼容", () => {
+  it("旧档 light/dark 原样读出，无需迁移", () => {
+    memory.set(SETTINGS_KEY, JSON.stringify({ theme: "dark" }));
+    expect(loadSettings().theme).toBe("dark");
+    memory.set(SETTINGS_KEY, JSON.stringify({ theme: "light" }));
+    expect(loadSettings().theme).toBe("light");
+  });
+
+  it("system 可持久化并读回", () => {
+    saveSettings({ ...DEFAULT_SETTINGS, theme: "system" });
+    expect(loadSettings().theme).toBe("system");
+  });
+
+  it("无 theme 字段时默认 light", () => {
+    memory.set(SETTINGS_KEY, JSON.stringify({ fontSize: 16 }));
+    expect(loadSettings().theme).toBe("light");
+  });
+});
+
 describe("按需读取才碰密钥槽", () => {
   it("loadApiKey 在桌面端 invoke load_ai_secret", async () => {
     enableTauri();

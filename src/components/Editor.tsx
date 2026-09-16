@@ -14,7 +14,9 @@ import {
 } from "@milkdown/kit/core";
 import { toggleStrongCommand, toggleEmphasisCommand } from "@milkdown/preset-commonmark";
 import { editorViewOptionsCtx } from "@milkdown/core";
-import { Fragment, Slice } from "prosemirror-model";
+import { prosePluginsCtx } from "@milkdown/kit/core";
+import { Plugin } from "@milkdown/kit/prose/state";
+import { Fragment, Slice, DOMSerializer } from "prosemirror-model";
 import { TextSelection } from "@milkdown/prose/state";
 import type { MilkdownPlugin } from "@milkdown/ctx";
 import { commonmark } from "@milkdown/kit/preset/commonmark";
@@ -24,8 +26,9 @@ import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
 import { nord } from "@milkdown/theme-nord";
 import { mathPlugin } from "../lib/math-plugin";
 import { mermaidPlugin } from "../lib/mermaid-plugin";
+import { remarkWikilinkPlugin, wikilinkSchema, applyBulletFix, wikiClickHandlerKey } from "../lib/wikilink-plugin";
+import type { WikiClickPayload } from "../lib/wikilink-plugin";
 import { getBlockSourceApprox, markVisibilityPlugin } from "../lib/mark-visibility-plugin";
-import { blockDragPlugin } from "../lib/block-drag-plugin";
 import { headingTableKeymapPlugin } from "../lib/heading-table-keymap";
 import { writeClipboardData, writeRichClipboard } from "../lib/clipboard-html";
 import {
@@ -58,6 +61,8 @@ export interface EditorHandle {
   clearBlockPeek: () => void;
   /** 复制富文本：选区写剪贴板（text/html + text/plain）；无选区/源码模式不操作 */
   copyRichText: () => Promise<boolean>;
+  /** 全文序列化为 HTML（0.9.2 反馈4：导出 html）；编辑器未就绪返回空串 */
+  getDocHtml: () => string;
 }
 
 interface Props {
@@ -70,6 +75,8 @@ interface Props {
   viewMode: "source" | "split" | "preview";
   sourceContent: string;
   onSourceChange: (text: string) => void;
+  /** 0.10 vault：[[ ]] 点击跳转（App 层解析目标并打开；未命中 toast 提示，不创建文件） */
+  onWikiClick?: (payload: WikiClickPayload) => void;
 }
 
 /** 分屏同步滚动：把 markdown 源码按行解析为块列表（B 简化版，产品决策 2026-08-09）
@@ -88,6 +95,7 @@ export function InkflowEditor({
   viewMode,
   sourceContent,
   onSourceChange,
+  onWikiClick,
 }: Props) {
   const { t } = useI18n();
   const mountRef = useRef<HTMLDivElement>(null);
@@ -96,6 +104,9 @@ export function InkflowEditor({
   const [blockPeek, setBlockPeek] = useState<string | null>(null);
   const setBlockPeekRef = useRef(setBlockPeek);
   setBlockPeekRef.current = setBlockPeek;
+  // 0.10 vault：wikilink 点击回调进 ref（plugin 从这里读，避免重建 editor）
+  const onWikiClickRef = useRef(onWikiClick);
+  onWikiClickRef.current = onWikiClick;
 
   // 源码模式富文本标记包裹（选中包标记；无选中插入成对标记、光标居中）
   const toggleMark = (marker: string) => {
@@ -140,10 +151,26 @@ export function InkflowEditor({
           setIsEmpty(!md.trim());
           if (!disposed) callbacksRef.current.onMarkdownChange(md);
         });
+        // 0.10 vault 兼容：[[ ]] 解析/序列化插件 + bullet 序列化修复（'- ' 不再变 '* '）
+        applyBulletFix(ctx);
+        ctx.update(prosePluginsCtx, (ps) => [
+          ...ps,
+          new Plugin({
+            key: wikiClickHandlerKey,
+            props: {
+              handleClickOn: (_view, _pos, node, _node, _direct) => {
+                if (node.type.name === "wikilink") {
+                  onWikiClickRef.current?.({ target: node.attrs.target });
+                  return true;
+                }
+                return false;
+              },
+            },
+          }),
+        ]);
         // 粘贴纯文本时按 Markdown 解析插入（修复：粘贴 md 源码被当纯文本塞进光标处、
         // 内容堆在顶部的体验问题——2026-08-08 用户反馈）
-        ctx.set(editorViewOptionsCtx, {
-          // 复制富文本（流水线第一单）：主路径是 handleDOMEvents.copy 全接管 +
+        ctx.set(editorViewOptionsCtx, {          // 复制富文本（流水线第一单）：主路径是 handleDOMEvents.copy 全接管 +
           // ClipboardItem 双格式（text/html + text/plain），见下方 copy 处理。
           // 不覆盖 clipboardSerializer：ProseMirror 默认 DOMSerializer 按 schema
           // 序列化（不读 NodeView DOM，mermaid 工具栏不会带出），execCommand 回退时
@@ -215,10 +242,11 @@ export function InkflowEditor({
       .use(commonmark)
       .use(gfm)
       .use(headingTableKeymapPlugin)
+      .use(remarkWikilinkPlugin)
+      .use(wikilinkSchema)
       .use(mathPlugin)
       .use(mermaidPlugin)
       .use(markVisibilityPlugin)
-      .use(blockDragPlugin)
       .use(history)
       .use(listener);
 
@@ -284,6 +312,22 @@ export function InkflowEditor({
         focus: () => {
           const view = editor.action((ctx) => ctx.get(editorViewCtx));
           view?.focus();
+        },
+        getDocHtml: () => {
+          // 全文 → HTML（0.9.2 反馈4：导出 html 用）。DOMSerializer 按 schema
+          // 序列化整个 doc（含标题/表格/代码块/列表等）；包成完整 HTML 文档方便浏览器直开。
+          try {
+            const view = editor.action((ctx) => ctx.get(editorViewCtx));
+            if (!view || view.state.doc.content.size === 0) return "";
+            const dom = DOMSerializer.fromSchema(view.state.schema).serializeFragment(view.state.doc.content);
+            const holder = document.createElement("div");
+            holder.appendChild(dom);
+            // 清理脚本/事件属性（安全导出）
+            holder.querySelectorAll("script, iframe, [onclick], [onerror]").forEach((el) => el.remove());
+            return holder.innerHTML;
+          } catch {
+            return "";
+          }
         },
         getHeadings: () => {
           const view = editor.action((ctx) => ctx.get(editorViewCtx));

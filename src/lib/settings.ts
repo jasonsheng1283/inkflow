@@ -11,7 +11,9 @@ import { isBodyFont, isCodeFont, type BodyFont, type CodeFont } from "./fonts";
 export type { AiConfig, BodyFont, CodeFont };
 
 export interface Settings {
-  theme: "light" | "dark";
+  theme: "light" | "dark" | "system";
+  /** accent 色套。default=方向一陶土橙（#C35C3F）；terra=方向三高辨识橙（可浅可深，独立维度） */
+  accent: "default" | "terra";
   /** UI 语言（DEFAULT 为 en；首启无存档时按系统语言，不覆盖已存值） */
   language: Lang;
   fontSize: 14 | 16 | 18;
@@ -33,6 +35,8 @@ export interface Settings {
    * 也可用环境变量 VITE_GITHUB_CLIENT_ID。
    */
   githubClientId?: string;
+  /** 上次使用的视图模式（启动记忆；缺省 = preview，0.9.2 反馈3） */
+  lastView?: "source" | "split" | "preview";
 }
 
 const KEY = "inkflow.settings.v1";
@@ -42,6 +46,7 @@ const LEGACY_PARK_KEY = "inkflow.ai.legacy.v1";
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: "light",
+  accent: "default",
   language: "en",
   fontSize: 16,
   bodyFont: "default",
@@ -87,6 +92,11 @@ function normalizeLang(v: unknown): Lang {
   return DEFAULT_SETTINGS.language;
 }
 
+function normalizeAccent(v: unknown): Settings["accent"] {
+  if (v === "terra") return v;
+  return DEFAULT_SETTINGS.accent;
+}
+
 function normalizeBodyFont(v: unknown): BodyFont {
   return isBodyFont(v) ? v : DEFAULT_SETTINGS.bodyFont;
 }
@@ -111,6 +121,7 @@ function readPublicSettings(): Settings {
       ...DEFAULT_SETTINGS,
       ...parsed,
       language: normalizeLang(parsed.language),
+      accent: normalizeAccent(parsed.accent),
       bodyFont: normalizeBodyFont(parsed.bodyFont),
       codeFont: normalizeCodeFont(parsed.codeFont),
       ai: { ...DEFAULT_SETTINGS.ai, ...parsed.ai, apiKey: "" },

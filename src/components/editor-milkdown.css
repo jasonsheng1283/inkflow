@@ -286,18 +286,8 @@
   background: var(--accent-weak);
 }
 
-/* ---- P1-2 标记可见性：光标进入 mark 时显示 MD 定界符 ---- */
-.editor-milkdown .md-mark-delim {
-  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-  font-size: 0.92em;
-  font-weight: 500;
-  color: var(--text-tertiary);
-  opacity: 0.75;
-  user-select: none;
-  pointer-events: none;
-  letter-spacing: 0.01em;
-}
-
+/* ---- P1-2 mark 可见性：光标进入 mark 时高亮当前编辑区间（0.9.2 反馈3：
+   移除边界 MD 定界符 widget——占位挤动排版；仅保留 inline 高亮不占位） ---- */
 .editor-milkdown .md-mark-active {
   /* 轻微当前编辑的 mark 区间，不抢视觉 */
   box-decoration-break: clone;
@@ -350,60 +340,6 @@
   color: var(--text-primary);
 }
 
-/* ---- R2 块拖拽手柄（预览/分屏 WYSIWYG；源码模式隐藏） ---- */
-.editor-milkdown .block-drag-handle {
-  float: left;
-  margin-left: -28px;
-  margin-right: 6px;
-  width: 20px;
-  height: 22px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--text-tertiary);
-  font-size: 12px;
-  line-height: 22px;
-  letter-spacing: -2px;
-  cursor: grab;
-  opacity: 0;
-  transition: opacity var(--dur-pop) var(--ease-out), background var(--dur-pop) var(--ease-out);
-  user-select: none;
-}
-.editor-milkdown .block-drag-handle:hover,
-.editor-milkdown .ProseMirror > *:hover > .block-drag-handle,
-.editor-milkdown .ProseMirror.ProseMirror-focused > *:hover .block-drag-handle {
-  opacity: 0.85;
-  background: var(--bg-hover);
-  color: var(--text-secondary);
-}
-.editor-milkdown .block-drag-handle:active {
-  cursor: grabbing;
-  opacity: 1;
-}
-/* 列表项手柄：缩进内仍可点，略收负边距避免压住 marker */
-.editor-milkdown li .block-drag-handle {
-  margin-left: -22px;
-  margin-right: 4px;
-}
-.editor-milkdown-wrap.source-mode .block-drag-handle,
-.editor-milkdown-wrap.source-mode .block-drop-indicator {
-  display: none !important;
-}
-.editor-milkdown .block-drag-source {
-  outline: 1.5px dashed color-mix(in srgb, var(--accent) 55%, transparent);
-  outline-offset: 2px;
-  border-radius: 4px;
-  opacity: 0.72;
-}
-.editor-milkdown .block-drop-indicator {
-  height: 3px;
-  margin: 2px 0 6px;
-  border-radius: 2px;
-  background: var(--accent);
-  pointer-events: none;
-}
-
 /* ---- 编辑区空态（挂在渲染栏 pane 内，避免分屏串到源码栏） ---- */
 .editor-milkdown-pane {
   position: relative;
@@ -425,18 +361,24 @@
   padding: var(--space-5) var(--space-4) 0;
   text-align: center;
   color: var(--text-tertiary);
+  /* fb9-2：placeholder 与正文排版同源——同一 font/line-height（编辑区排版源），
+     否则各自设样式行高不一，空态光标与占位文案反复分家 */
   font-family: var(--font-serif);
   font-size: 16px;
+  line-height: 1.75;
   pointer-events: none;
   opacity: 0.8;
   box-sizing: border-box;
 }
 /* 预览模式：placeholder 与光标输入起点对齐（左对齐 + 匹配内容起始位置）。
    注意：pane 顶部已在 .editor-scroll 的 padding-top(var(--space-5)) 之后，
-   不能再给 hint 加垂直 padding，否则文字被推到光标下一行（真机复现）。 */
+   不能再给 hint 加垂直 padding，否则文字被推到光标下一行（真机复现）。
+   fb9-2（P0 根因）：hint left 曾 calc(space-4 + 8px) 使文字起点比光标右偏 8px——
+   正文起点 = inner padding-left 24px + .editor-milkdown padding-left 24px（预览留白），
+   CDP 实测 p 首字 x=415、hint 需同 x → left 直接用 var(--space-4)。 */
 .editor-zone.view-preview .editor-milkdown-pane .empty-editor-hint {
   text-align: left;
-  left: calc(var(--space-4) + 8px);
+  left: var(--space-4);
   width: auto;
   max-width: none;
   margin: 0;
@@ -444,13 +386,13 @@
   transform: none;
   right: auto;
 }
-/* 分屏模式：placeholder 与光标同左对齐（2026-09-02 真机反馈 1——产品决策·0.9.2 收尾。
+/* 分屏模式：placeholder 与光标同左对齐（2026-09-02 真机反馈 1——产品决策 定案·0.9.2 收尾。
    分屏左栏为 milkdown 编辑区，placeholder 原居中与行首光标水平错位；
    与 view-preview 同规则左对齐（分屏左栏已有 .editor-milkdown padding-top: var(--space-5)，
    hint 只对齐不加垂直位移）。 */
 .editor-zone.view-split .editor-milkdown-pane .empty-editor-hint {
   text-align: left;
-  left: calc(var(--space-4) + 8px);
+  left: var(--space-4);
   right: auto;
   width: auto;
   max-width: none;
@@ -472,6 +414,22 @@
   border: 1px solid transparent;
   position: relative;
   animation: proposal-in 180ms var(--ease-out);
+}
+/* fb14：提案块本体限高 + 内部滚动 + 阴影立体感（长内容不再撑爆视口） */
+.ai-proposal-layer .ai-proposal {
+  max-height: 100%;
+  overflow-y: auto;
+  box-shadow: 0 12px 40px rgba(44, 42, 39, 0.18);
+}
+/* fb14：操作栏 sticky 钉底——内容再长，接受/对比/拒绝按钮永远可见可点 */
+.ai-proposal-layer .ai-proposal-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--accent-weak);
+  margin: var(--space-2) calc(-1 * var(--space-3)) 0;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 .ai-proposal::before {
@@ -938,4 +896,23 @@
 
 [data-theme="dark"] .mermaid-preview svg {
   color: var(--text-primary);
+}
+
+
+/* ============================================================
+ * 0.10 vault 兼容：[[wikilink]] 只读渲染（任务卡三条落点之二）
+ * 设计语言与 a 链接一致（accent 色 + 下划线过渡）；虚线下划线区分
+ * 「内部链接」语义；只读 atom 节点点击即跳转（App 层处理）。
+ * ============================================================ */
+.editor-milkdown span[data-type="wiki-link"] {
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: none;
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: border-color var(--dur-pop) var(--ease-out), background var(--dur-pop) var(--ease-out);
+}
+
+.editor-milkdown span[data-type="wiki-link"]:hover {
+  border-bottom-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
